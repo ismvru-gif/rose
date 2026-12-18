@@ -46,8 +46,10 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - com.rose.refresh
+          - com.ismvrugif.rose.work.*
         NSCameraUsageDescription: Pour scanner le QR code de connexion Pronote.
         NSCalendarsFullAccessUsageDescription: Pour ajouter tes devoirs et tes évals dans ton calendrier.
         NSCalendarsWriteOnlyAccessUsageDescription: Pour ajouter tes devoirs et tes évals dans ton calendrier.
-        NSPhotoLibraryUsageDescription: Pour lire un QR code Pronote depuis une capture d'écran.
+        NSPhotoLibraryUsageDescription: Pour lire un QR code Pronote ou les photos de ton cours.
+        NSSpeechRecognitionUsageDescription: Pour écrire ce qui est dit dans un audio ou une vidéo de cours, sur ton iPhone.
         ITSAppUsesNonExemptEncryption: false
