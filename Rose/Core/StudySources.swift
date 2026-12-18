@@ -219,6 +219,8 @@ final class ContinuedWork {
         }) else { return identifier }
         let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: "Rose")
         request.strategy = .fail
+        // Le modèle d'Apple calcule sur la puce graphique : sans elle, iOS arrête le travail dès qu'on quitte l'app.
+        if BGTaskScheduler.supportedResources.contains(.gpu) { request.requiredResources = .gpu }
         if (try? BGTaskScheduler.shared.submit(request)) != nil { requested = identifier }
         return identifier
     }
