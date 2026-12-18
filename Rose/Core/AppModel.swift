@@ -31,8 +31,20 @@ final class AppModel {
     var newItemAlerts: Bool = UserDefaults.standard.object(forKey: "rose.newAlerts") as? Bool ?? true {
         didSet { UserDefaults.standard.set(newItemAlerts, forKey: "rose.newAlerts") }
     }
+    var newGradeAlerts: Bool = UserDefaults.standard.object(forKey: "rose.gradeAlerts") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(newGradeAlerts, forKey: "rose.gradeAlerts") }
+    }
 
-    private(set) var isLoggedIn: Bool = Keychain.get("refresh") != nil
+    private(set) var isLoggedIn: Bool = Keychain.get("refresh") != nil || AppModel.previewMode
+
+    /// Versions de test seulement : « -roseApercu » affiche les données déjà enregistrées, sans se connecter à Pronote.
+    static var previewMode: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-roseApercu")
+        #else
+        false
+        #endif
+    }
     private var sessionReady = false
 
     private var deviceUUID: String {
@@ -87,6 +99,7 @@ final class AppModel {
         sessionReady = false
         homework = []
         JSONStore.save(homework, to: "homework")
+        SchoolStore.shared.clear()
         CalendarSync.shared.removeAll()
         Task { await Notifier.shared.scheduleReminders([], isEval: { _ in false }, evalReminders: false, homeworkReminders: false) }
     }
@@ -115,10 +128,21 @@ final class AppModel {
         }
     }
 
+    /// Lance une demande à Pronote avec une session valide ; si elle a expiré, se reconnecte et réessaie une fois.
+    func withSession<T>(_ work: () async throws -> T) async throws -> T {
+        try await ensureSession()
+        do { return try await work() }
+        catch {
+            sessionReady = false
+            try await ensureSession(force: true)
+            return try await work()
+        }
+    }
+
     // MARK: - Synchronisation
 
     func sync(background: Bool = false) async {
-        guard isLoggedIn, !syncing else { return }
+        guard isLoggedIn, !syncing, !AppModel.previewMode else { return }
         syncing = true
         defer { syncing = false }
         lastError = nil
@@ -132,6 +156,9 @@ final class AppModel {
             try await ensureSession(force: true)
             let payload = try await PronoteEngine.shared.fetchAll(from: from, to: to)
             apply(payload)
+            // Nouvelles notes : une notification par synchro (la première synchro ne notifie rien).
+            let fresh = await SchoolStore.shared.newGrades()
+            if newGradeAlerts { Notifier.shared.notifyGrades(fresh) }
         } catch {
             sessionReady = false
             if !background { lastError = error.localizedDescription }

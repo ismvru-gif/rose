@@ -87,3 +87,25 @@ extension Date {
 
     var timeLabel: String { fr(.dateTime.hour().minute()) }
 }
+
+// MARK: - Bouton Réglages
+
+/// Petit bouton ⚙️ en haut à gauche des onglets : ouvre les Réglages par-dessus.
+struct SettingsButtonModifier: ViewModifier {
+    @State private var show = false
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Réglages", systemImage: "gearshape") { show = true }
+                }
+            }
+            .sheet(isPresented: $show) {
+                SettingsView(onClose: { show = false })
+            }
+    }
+}
+
+extension View {
+    func settingsButton() -> some View { modifier(SettingsButtonModifier()) }
+}

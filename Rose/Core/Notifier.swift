@@ -33,6 +33,22 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: "rose.new.\(UUID().uuidString)", content: content, trigger: nil))
     }
 
+    func notifyGrades(_ grades: [Grade]) {
+        guard !grades.isEmpty else { return }
+        let content = UNMutableNotificationContent()
+        if grades.count == 1, let one = grades.first {
+            content.title = "Nouvelle note · \(one.subject.capitalized(with: Date.frLocale))"
+            let value = one.value?.label ?? "?"
+            let outOf = one.outOf?.label ?? "20"
+            content.body = one.value?.points == nil ? value : "\(value)/\(outOf)" + (one.average.map { " — moyenne de la classe \($0.label)" } ?? "")
+        } else {
+            content.title = "\(grades.count) nouvelles notes 📝"
+            content.body = Array(Set(grades.map { $0.subject.capitalized(with: Date.frLocale) })).sorted().joined(separator: ", ")
+        }
+        content.sound = .default
+        center.add(UNNotificationRequest(identifier: "rose.grade.\(UUID().uuidString)", content: content, trigger: nil))
+    }
+
     func scheduleReminders(_ items: [Homework], isEval: (Homework) -> Bool,
                            evalReminders: Bool, homeworkReminders: Bool) async {
         let pending = await center.pendingNotificationRequests()
