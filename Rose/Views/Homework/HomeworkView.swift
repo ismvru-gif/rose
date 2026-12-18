@@ -35,8 +35,13 @@ struct HomeworkView: View {
             .sorted { $0.day < $1.day }
     }
 
-    private var nextEval: Homework? {
-        upcoming.first { model.isEval($0) && !$0.done }
+    /// Toutes les évals à venir, une seule fois par matière et par jour
+    /// (un contrôle peut venir à la fois des devoirs et de l'emploi du temps).
+    private var upcomingEvals: [Homework] {
+        var seen = Set<String>()
+        return upcoming.filter { model.isEval($0) && !$0.done }
+            .sorted { $0.due < $1.due }
+            .filter { seen.insert($0.subject.lowercased() + "|\($0.dayStart.timeIntervalSince1970)").inserted }
     }
 
     var body: some View {
@@ -52,7 +57,7 @@ struct HomeworkView: View {
                                 .glassCard(tint: .orange, radius: 18, padding: 12)
                         }
 
-                        NextEvalCard(item: nextEval)
+                        NextEvalCard(items: upcomingEvals) { selectedID = $0.id }
 
                         Picker("Filtre", selection: $filter) {
                             ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
@@ -91,6 +96,7 @@ struct HomeworkView: View {
             }
             .background(RoseBackground())
             .navigationTitle("Devoirs")
+            .settingsButton()
             .toolbar {
                 if model.isLoggedIn {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -166,22 +172,62 @@ struct HomeworkRow: View {
 }
 
 struct NextEvalCard: View {
-    let item: Homework?
+    let items: [Homework]
+    var onSelect: (Homework) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("PROCHAINE ÉVAL")
-                .font(.caption.weight(.heavy))
-                .tracking(1.2)
-                .foregroundStyle(Color.rose)
-            if let item {
-                Text(item.subject)
-                    .font(.largeTitle.weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text(countdown(to: item.due) + " · " + item.due.dayLabel.lowercased())
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
+            HStack {
+                Text(items.count > 1 ? "PROCHAINES ÉVALS" : "PROCHAINE ÉVAL")
+                    .font(.caption.weight(.heavy))
+                    .tracking(1.2)
+                    .foregroundStyle(Color.rose)
+                Spacer()
+                if items.count > 1 {
+                    Text("\(items.count)")
+                        .font(.caption.weight(.heavy))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.rose, in: .capsule)
+                        .foregroundStyle(.black)
+                }
+            }
+            if let first = items.first {
+                Button { onSelect(first) } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(first.subject)
+                            .font(.largeTitle.weight(.bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        Text(days(to: first.due) <= 1 ? countdown(to: first.due)
+                             : countdown(to: first.due) + " · " + first.due.dayLabel.lowercased())
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+
+                // Les suivantes : une rangée de pastilles qui défile, pour tout voir sans prendre de place.
+                if items.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(items.dropFirst()) { item in
+                                Button { onSelect(item) } label: {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(item.subject).font(.subheadline.weight(.bold)).lineLimit(1)
+                                        Text(short(item.due)).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .background(.white.opacity(0.10), in: .rect(cornerRadius: 14))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .padding(.top, 6)
+                    .scrollClipDisabled()
+                }
             } else {
                 Text("Rien en vue 🌸")
                     .font(.title.weight(.bold))
@@ -193,13 +239,27 @@ struct NextEvalCard: View {
         .glassCard(tint: .rose, radius: 30, padding: 20)
     }
 
-    private func countdown(to date: Date) -> String {
+    private func days(to date: Date) -> Int {
         let cal = Calendar.current
-        let days = cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: cal.startOfDay(for: date)).day ?? 0
-        switch days {
+        return cal.dateComponents([.day], from: cal.startOfDay(for: .now), to: cal.startOfDay(for: date)).day ?? 0
+    }
+
+    private func countdown(to date: Date) -> String {
+        switch days(to: date) {
         case ..<1: return "Aujourd'hui"
         case 1: return "Demain"
-        default: return "Dans \(days) jours"
+        default: return "Dans \(days(to: date)) jours"
+        }
+    }
+
+    private func short(_ date: Date) -> String {
+        switch days(to: date) {
+        case ..<1: return "Aujourd'hui"
+        case 1: return "Demain"
+        case 2..<7: return date.fr(.dateTime.weekday(.wide)).capitalized(with: Date.frLocale)
+        default:
+            let text = date.fr(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            return text.prefix(1).uppercased() + text.dropFirst()
         }
     }
 }

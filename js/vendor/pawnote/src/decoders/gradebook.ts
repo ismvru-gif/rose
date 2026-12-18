@@ -15,26 +15,32 @@ export const decodeGradeBook = async (session: SessionHandle, period: Period, gr
   if (Object.keys(gradeBookData).length == 0 || gradeBookData.message)
     throw new PageUnavailableError();
 
-  let overallAssessments: { name: string; value: string; }[] = gradeBookData.ObjetListeAppreciations.V.ListeAppreciations.V.map(
+  let overallAssessments: { name: string; value: string; }[] = (gradeBookData.ObjetListeAppreciations?.V?.ListeAppreciations?.V ?? []).map(
     (assessment: any) => {
       return { name: assessment.Intitule, value: assessment.L };
     }
   );
-  const subjects = (gradeBookData.ListeServices.V as Array<any>).map(
+  // [Rose] Pronote 2026 : « SurMatiere », « MoyenneSup » et « MoyenneInf » peuvent manquer (selon les réglages de
+  // l'établissement) ; ils faisaient planter tout le bulletin. Chaque champ est maintenant facultatif.
+  const average = (field: any) => {
+    const value = parseFloat(String(field?.V ?? "").replace(",", "."));
+    return Number.isFinite(value) ? value : NaN;
+  };
+  const subjects = ((gradeBookData.ListeServices?.V ?? []) as Array<any>).map(
     (subjectData) => {
       return {
-        subject: decodeSubject(subjectData.Matiere?.V),
-        subjectGroup: subjectData.SurMatiere.V,
-        coef: parseInt(subjectData.Coefficient.V),
+        subject: decodeSubject(subjectData.Matiere?.V ?? subjectData),
+        subjectGroup: subjectData.SurMatiere?.V,
+        coef: parseInt(subjectData.Coefficient?.V),
 
         averages: {
-          student: parseFloat(subjectData.MoyenneEleve.V.replace(",", ".")),
-          classOverall: parseFloat(subjectData.MoyenneClasse.V.replace(",", ".")),
-          max: parseFloat(subjectData.MoyenneSup.V.replace(",", ".")),
-          min: parseFloat(subjectData.MoyenneInf.V.replace(",", "."))
+          student: average(subjectData.MoyenneEleve),
+          classOverall: average(subjectData.MoyenneClasse),
+          max: average(subjectData.MoyenneSup),
+          min: average(subjectData.MoyenneInf)
         },
 
-        assessments: (subjectData.ListeAppreciations.V as Array<any>).map((a) => a.L),
+        assessments: ((subjectData.ListeAppreciations?.V ?? []) as Array<any>).map((a) => a.L),
         teachers: subjectData.ListeElements?.V.map((elem: any) => elem.ListeProfesseurs?.V.map((v: any) => v.L))
           ?? subjectData.ListeProfesseurs?.V.map((a: any) => a.L)
           ?? []

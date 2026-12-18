@@ -126,6 +126,11 @@ final class PronoteEngine {
     func setDone(id: String, done: Bool) async throws {
         _ = try await call("setDone", [id, done])
     }
+
+    /// Notes, bulletins, vie scolaire… : chaque fonction du moteur renvoie du JSON décodé ici.
+    func fetch<T: Decodable>(_ type: T.Type, _ name: String, _ args: [Any] = []) async throws -> T {
+        try EnginePayload.decoder.decode(T.self, from: try await call(name, args))
+    }
 }
 
 // MARK: - Données renvoyées par le moteur

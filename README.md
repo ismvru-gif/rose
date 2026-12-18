@@ -50,3 +50,14 @@ npm run test:live  # teste contre le serveur de démo officiel de Pronote
 
 Pawnote est inclus depuis ses sources officielles avec un correctif pour Pronote 2026 :
 voir `js/vendor/pawnote/ROSE-PATCHES.md`.
+
+## Licence et mentions
+
+Rose est un logiciel libre distribué sous licence **GNU GPL version 3** (voir [LICENSE.md](LICENSE.md)),
+la licence de [Pawnote](https://github.com/LiterateInk/Pawnote.js) qu'elle utilise. Les modifications
+apportées à Pawnote sont listées dans [js/vendor/pawnote/ROSE-PATCHES.md](js/vendor/pawnote/ROSE-PATCHES.md).
+
+Rose n'est pas une application officielle de Pronote et n'est pas affiliée à Index Éducation.
+Pronote est une marque d'Index Éducation.
+
+Confidentialité : voir [PRIVACY.md](PRIVACY.md). Rose n'a aucun serveur et ne collecte rien.

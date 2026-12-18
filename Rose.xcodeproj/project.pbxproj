@@ -12,14 +12,18 @@
 		1908755FD379087FB00C01F6 /* HomeworkDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDCF795A64C3E3E88335464A /* HomeworkDetail.swift */; };
 		2161208270F089B022EED8F2 /* CalendarSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C6C38D8EEDDDFA32D8EB407 /* CalendarSync.swift */; };
 		24368C05F0B5E4B8E4CC9484 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB3161EEF0264A19C3F069A8 /* Models.swift */; };
+		276359230271CFBB8B2B8BB5 /* SchoolModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D609EA13B1C3726F4A687AD0 /* SchoolModels.swift */; };
+		2FEFEFAE76E88765B4A7AAAF /* SchoolView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5250D5C239BA52D2DC0EDC8 /* SchoolView.swift */; };
 		41C33B0D50552C5B83B32BA3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9EE6FC459BF683FD953287 /* Theme.swift */; };
 		45E132D4E1DF5A64024D0984 /* NotebookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B245016121BF4B43BCB7000D /* NotebookStore.swift */; };
 		4AFF2B4276B865F4B0A5E2AF /* HomeworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 835D06E8080CB5A8F0520192 /* HomeworkView.swift */; };
 		70958E694A3CD5CAAF68261A /* EvalDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C1CA38CFA611E28D200271 /* EvalDetector.swift */; };
 		80B1FD628D500E9C327658BA /* RoseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FEF53C4C458C2CC2663B93 /* RoseApp.swift */; };
 		8BE82DB1B1D88658DB6037B5 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF91C273C78C5FC4225277FD /* LoginView.swift */; };
+		8F3D4A135D81A74A238ACD3B /* GradesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A0B8F7BE50ED58F1DD6711 /* GradesView.swift */; };
 		B90ACE0A3FD6B011C71F55B7 /* Notifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA09C596E232FE6621842C64 /* Notifier.swift */; };
 		B989F1C64BF92CF0904E3ACB /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB932952DAB84FE11EB52CCA /* SettingsView.swift */; };
+		C9BBEA64D037D42E194805F6 /* SchoolStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCD00D0DBB9E13C309734FE3 /* SchoolStore.swift */; };
 		D73CFCEE799769F94DF8241F /* PronoteEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2116E56141825F47DD87B6F3 /* PronoteEngine.swift */; };
 		E78A0D323C169DA47F49F58B /* pronote-engine.js in Resources */ = {isa = PBXBuildFile; fileRef = AC54D669AC11ACC8804CDA16 /* pronote-engine.js */; };
 		ED41F759A3C9359CB99C652B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CA01AADC11D75CF941701750 /* Assets.xcassets */; };
@@ -29,6 +33,7 @@
 
 /* Begin PBXFileReference section */
 		1441FBE9B60136FDC12A3010 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		20A0B8F7BE50ED58F1DD6711 /* GradesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradesView.swift; sourceTree = "<group>"; };
 		2116E56141825F47DD87B6F3 /* PronoteEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PronoteEngine.swift; sourceTree = "<group>"; };
 		2C6C38D8EEDDDFA32D8EB407 /* CalendarSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSync.swift; sourceTree = "<group>"; };
 		42FEF53C4C458C2CC2663B93 /* RoseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoseApp.swift; sourceTree = "<group>"; };
@@ -40,9 +45,12 @@
 		9D2E9697B6E02077344ACB67 /* Rose.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Rose.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AC54D669AC11ACC8804CDA16 /* pronote-engine.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "pronote-engine.js"; sourceTree = "<group>"; };
 		B245016121BF4B43BCB7000D /* NotebookStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookStore.swift; sourceTree = "<group>"; };
+		C5250D5C239BA52D2DC0EDC8 /* SchoolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolView.swift; sourceTree = "<group>"; };
 		CA01AADC11D75CF941701750 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D4C1CA38CFA611E28D200271 /* EvalDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EvalDetector.swift; sourceTree = "<group>"; };
+		D609EA13B1C3726F4A687AD0 /* SchoolModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolModels.swift; sourceTree = "<group>"; };
 		DA09C596E232FE6621842C64 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
+		DCD00D0DBB9E13C309734FE3 /* SchoolStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolStore.swift; sourceTree = "<group>"; };
 		DDCF795A64C3E3E88335464A /* HomeworkDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeworkDetail.swift; sourceTree = "<group>"; };
 		DE9EE6FC459BF683FD953287 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		DF91C273C78C5FC4225277FD /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
@@ -60,6 +68,7 @@
 				FB3161EEF0264A19C3F069A8 /* Models.swift */,
 				B245016121BF4B43BCB7000D /* NotebookStore.swift */,
 				DA09C596E232FE6621842C64 /* Notifier.swift */,
+				DCD00D0DBB9E13C309734FE3 /* SchoolStore.swift */,
 				78009AF81DD496F93AE2EA1A /* Storage.swift */,
 				DE9EE6FC459BF683FD953287 /* Theme.swift */,
 			);
@@ -104,6 +113,22 @@
 			path = Settings;
 			sourceTree = "<group>";
 		};
+		59CEB4D5F96C6C2742596A6C /* School */ = {
+			isa = PBXGroup;
+			children = (
+				C5250D5C239BA52D2DC0EDC8 /* SchoolView.swift */,
+			);
+			path = School;
+			sourceTree = "<group>";
+		};
+		9A4A104B8DD896EACE6A05FA /* Grades */ = {
+			isa = PBXGroup;
+			children = (
+				20A0B8F7BE50ED58F1DD6711 /* GradesView.swift */,
+			);
+			path = Grades;
+			sourceTree = "<group>";
+		};
 		B12841BEF38DAC099C1ED8D3 /* Homework */ = {
 			isa = PBXGroup;
 			children = (
@@ -126,6 +151,7 @@
 			isa = PBXGroup;
 			children = (
 				2116E56141825F47DD87B6F3 /* PronoteEngine.swift */,
+				D609EA13B1C3726F4A687AD0 /* SchoolModels.swift */,
 			);
 			path = Pronote;
 			sourceTree = "<group>";
@@ -141,8 +167,10 @@
 		F18722DE11E49B5676AA308B /* Views */ = {
 			isa = PBXGroup;
 			children = (
+				9A4A104B8DD896EACE6A05FA /* Grades */,
 				B12841BEF38DAC099C1ED8D3 /* Homework */,
 				F46831C130B83DEF5ADE8086 /* Notebook */,
+				59CEB4D5F96C6C2742596A6C /* School */,
 				58ECDA9EB0B662CDA28D866A /* Settings */,
 			);
 			path = Views;
@@ -232,6 +260,7 @@
 				0BB00AC7DB35E6A8A2DBE858 /* AppModel.swift in Sources */,
 				2161208270F089B022EED8F2 /* CalendarSync.swift in Sources */,
 				70958E694A3CD5CAAF68261A /* EvalDetector.swift in Sources */,
+				8F3D4A135D81A74A238ACD3B /* GradesView.swift in Sources */,
 				1908755FD379087FB00C01F6 /* HomeworkDetail.swift in Sources */,
 				4AFF2B4276B865F4B0A5E2AF /* HomeworkView.swift in Sources */,
 				8BE82DB1B1D88658DB6037B5 /* LoginView.swift in Sources */,
@@ -242,6 +271,9 @@
 				B90ACE0A3FD6B011C71F55B7 /* Notifier.swift in Sources */,
 				D73CFCEE799769F94DF8241F /* PronoteEngine.swift in Sources */,
 				80B1FD628D500E9C327658BA /* RoseApp.swift in Sources */,
+				276359230271CFBB8B2B8BB5 /* SchoolModels.swift in Sources */,
+				C9BBEA64D037D42E194805F6 /* SchoolStore.swift in Sources */,
+				2FEFEFAE76E88765B4A7AAAF /* SchoolView.swift in Sources */,
 				B989F1C64BF92CF0904E3ACB /* SettingsView.swift in Sources */,
 				EF53AC91D25341E2C750C0C8 /* Storage.swift in Sources */,
 				41C33B0D50552C5B83B32BA3 /* Theme.swift in Sources */,

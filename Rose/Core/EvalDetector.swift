@@ -4,7 +4,8 @@ import Foundation
 enum EvalDetector {
     private static let patterns: [String] = [
         #"\bcontr[oô]les?\b"#,
-        #"\bds\b"#, #"\bdst\b"#, #"\bdm\s*sur\s*table\b"#,
+        // DS, DS1, DS n°2, D.S., DST, DSTA…
+        #"(?<![\p{L}\d])d\.?\s?s\.?t?a?(?![\p{L}])"#, #"\bdm\s*sur\s*table\b"#,
         #"devoirs?\s+(sur\s+table|surveill[ée]s?|en\s+classe)"#,
         #"\binterros?\b"#, #"\binterrogations?\b"#,
         #"\b[ée]val(uation)?s?\b"#, #"\b[ée]valu[ée]e?s?\b"#,

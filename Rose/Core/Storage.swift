@@ -17,6 +17,10 @@ enum JSONStore {
         return try? dec.decode(T.self, from: data)
     }
 
+    static func remove(_ name: String) {
+        try? FileManager.default.removeItem(at: dir.appendingPathComponent(name + ".json"))
+    }
+
     static func save<T: Encodable>(_ value: T, to name: String) {
         let enc = JSONEncoder()
         enc.dateEncodingStrategy = .iso8601
