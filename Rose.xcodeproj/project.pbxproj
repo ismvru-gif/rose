@@ -17,8 +17,10 @@
 		41C33B0D50552C5B83B32BA3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE9EE6FC459BF683FD953287 /* Theme.swift */; };
 		45E132D4E1DF5A64024D0984 /* NotebookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B245016121BF4B43BCB7000D /* NotebookStore.swift */; };
 		4AFF2B4276B865F4B0A5E2AF /* HomeworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 835D06E8080CB5A8F0520192 /* HomeworkView.swift */; };
+		5AB2D5E39104083C775A474B /* StudyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9EF613160A750815139888 /* StudyView.swift */; };
 		70958E694A3CD5CAAF68261A /* EvalDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C1CA38CFA611E28D200271 /* EvalDetector.swift */; };
 		80B1FD628D500E9C327658BA /* RoseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FEF53C4C458C2CC2663B93 /* RoseApp.swift */; };
+		825FFEC46C2AE281D3AFA3B3 /* StudyCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14E5F560DFD7C271996F1E94 /* StudyCoach.swift */; };
 		8BE82DB1B1D88658DB6037B5 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF91C273C78C5FC4225277FD /* LoginView.swift */; };
 		8F3D4A135D81A74A238ACD3B /* GradesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20A0B8F7BE50ED58F1DD6711 /* GradesView.swift */; };
 		B90ACE0A3FD6B011C71F55B7 /* Notifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA09C596E232FE6621842C64 /* Notifier.swift */; };
@@ -33,6 +35,7 @@
 
 /* Begin PBXFileReference section */
 		1441FBE9B60136FDC12A3010 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		14E5F560DFD7C271996F1E94 /* StudyCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyCoach.swift; sourceTree = "<group>"; };
 		20A0B8F7BE50ED58F1DD6711 /* GradesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GradesView.swift; sourceTree = "<group>"; };
 		2116E56141825F47DD87B6F3 /* PronoteEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PronoteEngine.swift; sourceTree = "<group>"; };
 		2C6C38D8EEDDDFA32D8EB407 /* CalendarSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSync.swift; sourceTree = "<group>"; };
@@ -56,6 +59,7 @@
 		DF91C273C78C5FC4225277FD /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		EB932952DAB84FE11EB52CCA /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		FB3161EEF0264A19C3F069A8 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		FE9EF613160A750815139888 /* StudyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -70,6 +74,7 @@
 				DA09C596E232FE6621842C64 /* Notifier.swift */,
 				DCD00D0DBB9E13C309734FE3 /* SchoolStore.swift */,
 				78009AF81DD496F93AE2EA1A /* Storage.swift */,
+				14E5F560DFD7C271996F1E94 /* StudyCoach.swift */,
 				DE9EE6FC459BF683FD953287 /* Theme.swift */,
 			);
 			path = Core;
@@ -181,6 +186,7 @@
 			children = (
 				52FD070F13660CE97AE92A21 /* MindMapView.swift */,
 				7303A54F2E4AE51D04A47F52 /* NotebookView.swift */,
+				FE9EF613160A750815139888 /* StudyView.swift */,
 			);
 			path = Notebook;
 			sourceTree = "<group>";
@@ -276,6 +282,8 @@
 				2FEFEFAE76E88765B4A7AAAF /* SchoolView.swift in Sources */,
 				B989F1C64BF92CF0904E3ACB /* SettingsView.swift in Sources */,
 				EF53AC91D25341E2C750C0C8 /* Storage.swift in Sources */,
+				825FFEC46C2AE281D3AFA3B3 /* StudyCoach.swift in Sources */,
+				5AB2D5E39104083C775A474B /* StudyView.swift in Sources */,
 				41C33B0D50552C5B83B32BA3 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
