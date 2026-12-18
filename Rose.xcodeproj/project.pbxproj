@@ -60,6 +60,7 @@
 		DE9EE6FC459BF683FD953287 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		DF91C273C78C5FC4225277FD /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		EB932952DAB84FE11EB52CCA /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		F5ECE2F3B51D44F0C9235B1F /* Rose.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Rose.entitlements; sourceTree = "<group>"; };
 		FB3161EEF0264A19C3F069A8 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		FE9EF613160A750815139888 /* StudyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -88,6 +89,7 @@
 			children = (
 				CA01AADC11D75CF941701750 /* Assets.xcassets */,
 				5613250658D7A6149AA388AB /* Info.plist */,
+				F5ECE2F3B51D44F0C9235B1F /* Rose.entitlements */,
 				B9EA4F9C487D8BA3D0C6BEE8 /* App */,
 				055CFF84854621BD13E1A120 /* Core */,
 				E5B31A22C102537B27221AD6 /* Pronote */,
@@ -425,6 +427,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Rose/Rose.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = Rose/Info.plist;
@@ -444,6 +447,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Rose/Rose.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = Rose/Info.plist;
