@@ -5,6 +5,7 @@
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>com.rose.refresh</string>
+		<string>com.ismvrugif.rose.work.*</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>fr</string>
@@ -35,7 +36,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Pour scanner le QR code de connexion Pronote.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Pour lire un QR code Pronote depuis une capture d'écran.</string>
+	<string>Pour lire un QR code Pronote ou les photos de ton cours.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Pour écrire ce qui est dit dans un audio ou une vidéo de cours, sur ton iPhone.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>
