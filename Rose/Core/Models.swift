@@ -29,6 +29,8 @@ struct Note: Identifiable, Codable, Hashable {
     var body: String = ""
     var pinned: Bool = false
     var updated: Date = .now
+    /// Révisions préparées à partir de la note (absent des anciennes notes).
+    var study: StudySet? = nil
 
     var displayTitle: String {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
