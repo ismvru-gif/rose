@@ -175,6 +175,7 @@ struct NoteEditor: View {
     @Environment(NotebookStore.self) private var store
     let id: UUID
     @FocusState private var bodyFocused: Bool
+    @State private var studying = false
 
     private var note: Note? { store.notes.first { $0.id == id } }
 
@@ -201,7 +202,11 @@ struct NoteEditor: View {
             .padding(.horizontal)
             .background(RoseBackground())
             .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $studying) { StudyView(noteID: id) }
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Réviser", systemImage: "sparkles") { bodyFocused = false; studying = true }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(note.pinned ? "Désépingler" : "Épingler",
                            systemImage: note.pinned ? "pin.slash" : "pin") {
