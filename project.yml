@@ -24,8 +24,7 @@ targets:
         buildPhase: resources
     settings:
       base:
-        # 👉 Change "tonpseudo" pour avoir un identifiant unique
-        PRODUCT_BUNDLE_IDENTIFIER: com.tonpseudo.rose
+        PRODUCT_BUNDLE_IDENTIFIER: com.ismvrugif.rose
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
