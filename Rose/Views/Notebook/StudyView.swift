@@ -17,6 +17,12 @@ extension StudyKind {
 
 /// « Réviser » : sources, puis le Studio (fiche, quiz, cartes, carte mentale, résumé audio), puis tes révisions.
 struct StudyView: View {
+    /// Ce qui part en ligne, dit simplement (et la règle d'usage demandée par Cloudflare).
+    static var aiNotice: String {
+        CloudStudy.isOn
+            ? "Avec Internet, ton cours est envoyé à une IA en ligne (Cloudflare), qui ne garde rien ; sans Internet, Apple Intelligence le prépare sur ton iPhone. N'y mets pas d'informations personnelles et vérifie avec ton cours."
+            : "Préparé par Apple Intelligence sur ton iPhone : vérifie avec ton cours."
+    }
     @Environment(NotebookStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let noteID: UUID
@@ -169,14 +175,14 @@ struct StudyView: View {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(StudyKind.allCases) { kind in tile(kind, enabled: enough) }
             }
-            Text(enough ? "Touche un format pour le créer, ou le crayon pour le personnaliser. Préparé par Apple Intelligence sur ton iPhone : vérifie avec ton cours."
+            Text(enough ? "Touche un format pour choisir ses réglages (nombre, difficulté, langue…), puis Générer. " + StudyView.aiNotice
                         : "Ajoute un peu plus de cours (quelques phrases au moins) pour créer tes révisions.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private func tile(_ kind: StudyKind, enabled: Bool) -> some View {
-        Button { make(kind) } label: {
+        Button { customizing = kind } label: {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Image(systemName: kind.icon).font(.title3.weight(.semibold)).foregroundStyle(kind.color)
@@ -193,13 +199,7 @@ struct StudyView: View {
             .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(kind.color.opacity(0.25), lineWidth: 1))
         }
         .buttonStyle(.plain)
-        .overlay(alignment: .bottomTrailing) {
-            Button { customizing = kind } label: {
-                Image(systemName: "pencil").font(.caption.weight(.bold)).foregroundStyle(kind.color)
-                    .frame(width: 32, height: 32).background(.black.opacity(0.35), in: .circle)
-            }
-            .buttonStyle(.plain).padding(10).accessibilityLabel("Personnaliser : \(kind.title)")
-        }
+        .accessibilityHint("Choisis les réglages, puis Générer")
         .disabled(!enabled || working != nil)
         .opacity(enabled ? 1 : 0.45)
     }
@@ -280,7 +280,8 @@ struct StudyView: View {
         guard lesson.count >= StudyCoach.minimumLength else { failure = "Garde au moins une source avec assez de texte."; return }
         failure = nil; working = kind
         let background = ContinuedWork.shared.begin("Rose prépare : \(kind.title.lowercased())") {
-            task?.cancel(); task = nil; working = nil; failure = "iOS a arrêté le travail en arrière-plan. Réessaie avec Rose ouverte."
+            // On n'annule rien : iOS met Rose en pause, et la préparation reprend toute seule au retour dans l'app.
+            failure = "iOS a mis la préparation en pause. Elle reprend quand tu reviens dans Rose."
         }
         task = Task {
             defer { ContinuedWork.shared.end(background) }
@@ -304,7 +305,8 @@ struct StudyView: View {
                     newMap = map.id
                 }
                 guard !Task.isCancelled else { return }
-                working = nil
+                working = nil; failure = StudyCoach.shortfall
+                StudyCoach.shortfall = nil
                 Haptics.success()
                 open = kind
             } catch {
@@ -560,7 +562,7 @@ private extension View {
 }
 
 private var caution: some View {
-    Label("Préparé par Apple Intelligence à partir de tes sources. Vérifie avec ton cours.", systemImage: "info.circle")
+    Label(CloudStudy.isOn ? "Préparé par une IA à partir de tes sources. Vérifie avec ton cours." : "Préparé par Apple Intelligence à partir de tes sources. Vérifie avec ton cours.", systemImage: "info.circle")
         .font(.caption2).foregroundStyle(.tertiary).frame(maxWidth: .infinity)
 }
 
