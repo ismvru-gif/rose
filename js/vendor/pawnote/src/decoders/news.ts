@@ -4,11 +4,12 @@ import { decodeNewsCategory } from "./news-category";
 import { decodeNewsSurvey } from "./news-survey";
 
 export const decodeNews = (news: any, session: SessionHandle): News => {
-  const categories: NewsCategory[] = news.listeCategories.V.map(decodeNewsCategory);
+  // [Rose] Pronote 2026 : « listeCategories » s'appelle « listeNatures ».
+  const categories: NewsCategory[] = (news.listeCategories ?? news.listeNatures)?.V?.map(decodeNewsCategory) ?? [];
 
   return {
     categories,
-    items: news.listeModesAff[0].listeActualites.V.map((item: any) => {
+    items: (news.listeModesAff?.[0]?.listeActualites?.V ?? []).map((item: any) => {
       let decoder: typeof decodeNewsInformation | typeof decodeNewsSurvey;
 
       if (item.estInformation) decoder = decodeNewsInformation;
