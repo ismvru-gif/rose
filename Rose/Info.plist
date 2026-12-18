@@ -54,5 +54,7 @@
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
+	<key>RoseCloudURL</key>
+	<string>https://rose-ai.abdellatiismael.workers.dev</string>
 </dict>
 </plist>
