@@ -61,7 +61,8 @@ struct NotebookView: View {
                 .padding(.bottom, 30)
             }
             .background(RoseBackground())
-            .navigationTitle("Carnet")
+            .navigationTitle("Pense")
+            .settingsButton()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Nouveau", systemImage: "plus") {
