@@ -31,6 +31,8 @@ struct Note: Identifiable, Codable, Hashable {
     var updated: Date = .now
     /// Révisions préparées à partir de la note (absent des anciennes notes).
     var study: StudySet? = nil
+    /// Pièces ajoutées pour réviser (PDF, photos, audio, vidéo, YouTube) : seul leur texte est gardé.
+    var sources: [StudySource]? = nil
 
     var displayTitle: String {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
