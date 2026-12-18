@@ -19,6 +19,7 @@
 		4AFF2B4276B865F4B0A5E2AF /* HomeworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 835D06E8080CB5A8F0520192 /* HomeworkView.swift */; };
 		5AB2D5E39104083C775A474B /* StudyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE9EF613160A750815139888 /* StudyView.swift */; };
 		70958E694A3CD5CAAF68261A /* EvalDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C1CA38CFA611E28D200271 /* EvalDetector.swift */; };
+		7B5441217A91B50E5F6CA8BD /* StudySources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 678EAC4D85EB84C08E4EF4F7 /* StudySources.swift */; };
 		80B1FD628D500E9C327658BA /* RoseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FEF53C4C458C2CC2663B93 /* RoseApp.swift */; };
 		825FFEC46C2AE281D3AFA3B3 /* StudyCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14E5F560DFD7C271996F1E94 /* StudyCoach.swift */; };
 		8BE82DB1B1D88658DB6037B5 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF91C273C78C5FC4225277FD /* LoginView.swift */; };
@@ -42,6 +43,7 @@
 		42FEF53C4C458C2CC2663B93 /* RoseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoseApp.swift; sourceTree = "<group>"; };
 		52FD070F13660CE97AE92A21 /* MindMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MindMapView.swift; sourceTree = "<group>"; };
 		5613250658D7A6149AA388AB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		678EAC4D85EB84C08E4EF4F7 /* StudySources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudySources.swift; sourceTree = "<group>"; };
 		7303A54F2E4AE51D04A47F52 /* NotebookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookView.swift; sourceTree = "<group>"; };
 		78009AF81DD496F93AE2EA1A /* Storage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Storage.swift; sourceTree = "<group>"; };
 		835D06E8080CB5A8F0520192 /* HomeworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeworkView.swift; sourceTree = "<group>"; };
@@ -75,6 +77,7 @@
 				DCD00D0DBB9E13C309734FE3 /* SchoolStore.swift */,
 				78009AF81DD496F93AE2EA1A /* Storage.swift */,
 				14E5F560DFD7C271996F1E94 /* StudyCoach.swift */,
+				678EAC4D85EB84C08E4EF4F7 /* StudySources.swift */,
 				DE9EE6FC459BF683FD953287 /* Theme.swift */,
 			);
 			path = Core;
@@ -283,6 +286,7 @@
 				B989F1C64BF92CF0904E3ACB /* SettingsView.swift in Sources */,
 				EF53AC91D25341E2C750C0C8 /* Storage.swift in Sources */,
 				825FFEC46C2AE281D3AFA3B3 /* StudyCoach.swift in Sources */,
+				7B5441217A91B50E5F6CA8BD /* StudySources.swift in Sources */,
 				5AB2D5E39104083C775A474B /* StudyView.swift in Sources */,
 				41C33B0D50552C5B83B32BA3 /* Theme.swift in Sources */,
 			);
