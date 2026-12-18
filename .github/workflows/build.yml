@@ -1,0 +1,22 @@
+name: Build iOS
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Moteur Pronote
+        working-directory: js
+        run: npm ci && npm test
+      - name: Projet Xcode
+        run: brew install xcodegen && xcodegen generate
+      - name: Compilation (simulateur, sans signature)
+        run: |
+          xcodebuild -project Rose.xcodeproj -scheme Rose \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -50
+          exit ${PIPESTATUS[0]}

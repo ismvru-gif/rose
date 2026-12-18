@@ -1,0 +1,16 @@
+{
+  "name": "rose-pronote-engine",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test/sandbox-test.mjs",
+    "test:live": "node build.mjs && NODE_USE_ENV_PROXY=1 node test/sandbox-test.mjs --live"
+  },
+  "dependencies": {
+    "core-js": "^3.51.0",
+    "pawnote": "1.6.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

@@ -1,0 +1,54 @@
+name: Rose
+options:
+  bundleIdPrefix: com.rose
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: fr
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # 👉 Mets ton Team ID Apple Developer ici (ou choisis l'équipe dans Xcode > Signing)
+    DEVELOPMENT_TEAM: ""
+targets:
+  Rose:
+    type: application
+    platform: iOS
+    sources:
+      - path: Rose
+        excludes:
+          - "Resources/pronote-engine.js"
+      - path: Rose/Resources/pronote-engine.js
+        buildPhase: resources
+    settings:
+      base:
+        # 👉 Change "tonpseudo" pour avoir un identifiant unique
+        PRODUCT_BUNDLE_IDENTIFIER: com.tonpseudo.rose
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: Rose/Info.plist
+      properties:
+        CFBundleDisplayName: Rose
+        CFBundleDevelopmentRegion: fr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.rose.refresh
+        NSCameraUsageDescription: Pour scanner le QR code de connexion Pronote.
+        NSCalendarsFullAccessUsageDescription: Pour ajouter tes devoirs et tes évals dans ton calendrier.
+        NSCalendarsWriteOnlyAccessUsageDescription: Pour ajouter tes devoirs et tes évals dans ton calendrier.
+        NSPhotoLibraryUsageDescription: Pour lire un QR code Pronote depuis une capture d'écran.
+        ITSAppUsesNonExemptEncryption: false

@@ -1,0 +1,233 @@
+import SwiftUI
+import BackgroundTasks
+
+/// État principal : devoirs Pronote + réglages.
+@MainActor
+@Observable
+final class AppModel {
+    static let shared = AppModel()
+    static let refreshTaskID = "com.rose.refresh"
+
+    // Devoirs
+    private(set) var homework: [Homework] = JSONStore.load([Homework].self, from: "homework") ?? []
+    private(set) var syncing = false
+    var lastError: String?
+    private(set) var lastSync: Date? = UserDefaults.standard.object(forKey: "rose.lastSync") as? Date
+    private(set) var studentName: String? = UserDefaults.standard.string(forKey: "rose.student")
+
+    /// Corrections manuelles « éval / pas éval »
+    private(set) var evalOverrides: [String: Bool] = JSONStore.load([String: Bool].self, from: "overrides") ?? [:]
+
+    // Réglages
+    var calendarEnabled: Bool = UserDefaults.standard.bool(forKey: "rose.calendar") {
+        didSet { UserDefaults.standard.set(calendarEnabled, forKey: "rose.calendar") }
+    }
+    var evalReminders: Bool = UserDefaults.standard.object(forKey: "rose.evalRem") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(evalReminders, forKey: "rose.evalRem") }
+    }
+    var homeworkReminders: Bool = UserDefaults.standard.object(forKey: "rose.hwRem") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(homeworkReminders, forKey: "rose.hwRem") }
+    }
+    var newItemAlerts: Bool = UserDefaults.standard.object(forKey: "rose.newAlerts") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(newItemAlerts, forKey: "rose.newAlerts") }
+    }
+
+    private(set) var isLoggedIn: Bool = Keychain.get("refresh") != nil
+    private var sessionReady = false
+
+    private var deviceUUID: String {
+        if let id = Keychain.get("device") { return id }
+        let id = UUID().uuidString
+        Keychain.set(id, for: "device")
+        return id
+    }
+
+    // MARK: - Éval ?
+
+    func isEval(_ h: Homework) -> Bool {
+        evalOverrides[h.id] ?? (h.kind == .test || h.detectedEval)
+    }
+
+    func setEval(_ h: Homework, _ value: Bool) {
+        evalOverrides[h.id] = value
+        JSONStore.save(evalOverrides, to: "overrides")
+        Task { await afterChange() }
+    }
+
+    // MARK: - Connexion
+
+    func loginQR(qr: String, pin: String) async throws {
+        Keychain.set(nil, for: "credentials")
+        let refresh = try await PronoteEngine.shared.loginQR(qr: qr, pin: pin, deviceUUID: deviceUUID)
+        try finishLogin(refresh)
+    }
+
+    func loginCredentials(url: String, username: String, password: String) async throws {
+        let refresh = try await PronoteEngine.shared.loginCredentials(url: url, username: username, password: password, deviceUUID: deviceUUID)
+        try finishLogin(refresh)
+        // Secours : si le jeton est refusé plus tard, on se reconnecte avec le mot de passe
+        Keychain.set(try? String(decoding: JSONEncoder().encode([url, username, password]), as: UTF8.self), for: "credentials")
+    }
+
+    private func finishLogin(_ refresh: String) throws {
+        guard refresh.contains("token") else { throw PronoteEngine.EngineError(raw: "Réponse de connexion inattendue") }
+        Keychain.set(refresh, for: "refresh")
+        isLoggedIn = true
+        sessionReady = true
+        Task {
+            await Notifier.shared.requestAccess()
+            await sync()
+        }
+    }
+
+    func logout() {
+        Keychain.set(nil, for: "refresh")
+        Keychain.set(nil, for: "credentials")
+        isLoggedIn = false
+        sessionReady = false
+        homework = []
+        JSONStore.save(homework, to: "homework")
+        CalendarSync.shared.removeAll()
+        Task { await Notifier.shared.scheduleReminders([], isEval: { _ in false }, evalReminders: false, homeworkReminders: false) }
+    }
+
+    /// Reconnexion avec le jeton enregistré (Pronote en renvoie un nouveau à chaque fois).
+    private func ensureSession(force: Bool = false) async throws {
+        if sessionReady && !force { return }
+        guard let refresh = Keychain.get("refresh") else { throw PronoteEngine.EngineError(raw: "NotLoggedIn") }
+        do {
+            let newRefresh = try await PronoteEngine.shared.loginToken(refresh: refresh, deviceUUID: deviceUUID)
+            Keychain.set(newRefresh, for: "refresh")
+            sessionReady = true
+        } catch let e as PronoteEngine.EngineError where e.raw.contains("BadCredentials") {
+            // Jeton refusé : en mode identifiants, on se reconnecte avec le mot de passe
+            if let saved = Keychain.get("credentials"),
+               let parts = try? JSONDecoder().decode([String].self, from: Data(saved.utf8)), parts.count == 3,
+               let newRefresh = try? await PronoteEngine.shared.loginCredentials(url: parts[0], username: parts[1], password: parts[2], deviceUUID: deviceUUID) {
+                Keychain.set(newRefresh, for: "refresh")
+                sessionReady = true
+                return
+            }
+            // Sinon il faut rescanner le QR code
+            Keychain.set(nil, for: "refresh")
+            isLoggedIn = false
+            throw PronoteEngine.EngineError(raw: "Ta connexion Pronote a expiré, reconnecte-toi avec un nouveau QR code.")
+        }
+    }
+
+    // MARK: - Synchronisation
+
+    func sync(background: Bool = false) async {
+        guard isLoggedIn, !syncing else { return }
+        syncing = true
+        defer { syncing = false }
+        lastError = nil
+
+        let cal = Calendar.current
+        let from = cal.date(byAdding: .day, value: -3, to: cal.startOfDay(for: .now))!
+        let to = cal.date(byAdding: .day, value: 35, to: from)!
+
+        do {
+            // Une session Pronote expire vite : on se reconnecte à chaque synchro
+            try await ensureSession(force: true)
+            let payload = try await PronoteEngine.shared.fetchAll(from: from, to: to)
+            apply(payload)
+        } catch {
+            sessionReady = false
+            if !background { lastError = error.localizedDescription }
+        }
+    }
+
+    private func apply(_ payload: EnginePayload) {
+        let tests = payload.tests.map { t in
+            Homework(id: "test-" + t.id, kind: .test, subject: t.subject,
+                     text: "Contrôle prévu à l'emploi du temps", due: t.start, end: t.end,
+                     room: t.room, done: false, colorHex: nil, detectedEval: true)
+        }
+        let cal = Calendar.current
+        let testDays = Set(tests.map { "\($0.subject.lowercased())|\(cal.startOfDay(for: $0.due).timeIntervalSince1970)" })
+
+        let assignments = payload.assignments.map { a in
+            let day = cal.startOfDay(for: a.deadline)
+            let sameDayTest = testDays.contains("\(a.subject.lowercased())|\(day.timeIntervalSince1970)")
+            return Homework(id: a.id, kind: .homework, subject: a.subject, text: a.description,
+                            due: a.deadline, end: nil, room: nil, done: a.done, colorHex: a.color,
+                            detectedEval: sameDayTest || EvalDetector.isEval(a.description))
+        }
+
+        let fresh = (assignments + tests).sorted { $0.due < $1.due }
+        let known = Set(homework.map(\.id))
+        let isFirstSync = lastSync == nil
+        let newItems = fresh.filter { !known.contains($0.id) && $0.due >= cal.startOfDay(for: .now) }
+
+        homework = fresh
+        JSONStore.save(homework, to: "homework")
+        lastSync = .now
+        UserDefaults.standard.set(lastSync, forKey: "rose.lastSync")
+        if let name = payload.student {
+            studentName = name
+            UserDefaults.standard.set(name, forKey: "rose.student")
+        }
+
+        if newItemAlerts && !isFirstSync {
+            let evalIDs = self.evalIDs
+            Notifier.shared.notifyNew(newItems, isEval: { evalIDs.contains($0.id) })
+        }
+        Task { await afterChange() }
+    }
+
+    /// Met à jour calendrier + rappels après n'importe quel changement.
+    private var evalIDs: Set<String> { Set(homework.filter(isEval).map(\.id)) }
+
+    private func afterChange() async {
+        let evalIDs = self.evalIDs
+        if calendarEnabled { CalendarSync.shared.sync(homework, isEval: { evalIDs.contains($0.id) }) }
+        await Notifier.shared.scheduleReminders(homework, isEval: { evalIDs.contains($0.id) },
+                                                evalReminders: evalReminders,
+                                                homeworkReminders: homeworkReminders)
+    }
+
+    func settingsChanged() { Task { await afterChange() } }
+
+    func enableCalendar(_ on: Bool) async {
+        if on {
+            calendarEnabled = await CalendarSync.shared.requestAccess()
+            if !calendarEnabled { lastError = "Autorise l'accès complet au Calendrier dans Réglages > Rose." }
+        } else {
+            calendarEnabled = false
+            CalendarSync.shared.removeAll()
+        }
+        await afterChange()
+    }
+
+    // MARK: - Fait / pas fait
+
+    func toggleDone(_ h: Homework) {
+        guard let i = homework.firstIndex(where: { $0.id == h.id }) else { return }
+        homework[i].done.toggle()
+        let value = homework[i].done
+        JSONStore.save(homework, to: "homework")
+        Haptics.tap()
+        Task {
+            await afterChange()
+            guard h.kind == .homework else { return }
+            do {
+                try await ensureSession()
+                try await PronoteEngine.shared.setDone(id: h.id, done: value)
+            } catch {
+                // Session expirée : on réessaie une fois
+                sessionReady = false
+                try? await ensureSession(force: true)
+                try? await PronoteEngine.shared.setDone(id: h.id, done: value)
+            }
+        }
+    }
+
+    // MARK: - Arrière-plan
+
+    nonisolated static func scheduleBackgroundRefresh() {
+        let request = BGAppRefreshTaskRequest(identifier: refreshTaskID)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 30 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+}
