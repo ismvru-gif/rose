@@ -33,6 +33,7 @@ struct StudyView: View {
     @State private var newMap: UUID?
     @State private var task: Task<Void, Never>?
     @State private var customizing: StudyKind?
+    @State private var askingConsent: StudyKind?
     @State private var options: [StudyKind: StudyOptions] = [:]
     // Pièces
     @State private var importing: [UTType]?
@@ -85,13 +86,19 @@ struct StudyView: View {
                 if let note {
                     CustomizeSheet(kind: kind, parts: StudyCoach.parts(note), options: options[kind] ?? StudyOptions()) { chosen in
                         options[kind] = chosen
-                        make(kind)
+                        if CloudStudy.needsConsent { askingConsent = kind } else { make(kind) }
                     }
                     .presentationDetents([.large])
                 }
             }
         }
         .onDisappear { task?.cancel(); readTask?.cancel() }
+        .alert("Utiliser l'IA en ligne ?", isPresented: Binding(get: { askingConsent != nil }, set: { if !$0 { askingConsent = nil } }), presenting: askingConsent) { kind in
+            Button("Autoriser") { CloudStudy.answer(true); make(kind) }
+            Button("Rester sur l'iPhone") { CloudStudy.answer(false); make(kind) }
+        } message: { _ in
+            Text("Pour des quiz et des fiches plus complets, Rose peut envoyer le texte de ton cours à une IA en ligne (Cloudflare), qui ne garde rien. Sinon, Apple Intelligence prépare tout sur ton iPhone. Tu peux changer d'avis dans les Réglages.")
+        }
         .fileImporter(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } }),
                       allowedContentTypes: importing ?? [.pdf], allowsMultipleSelection: false) { result in
             if case .success(let urls) = result, let url = urls.first { addFile(url) }
