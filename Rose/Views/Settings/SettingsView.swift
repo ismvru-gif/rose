@@ -4,6 +4,7 @@ struct SettingsView: View {
     /// Fourni quand les Réglages sont ouverts par le bouton ⚙️ (bouton « OK »).
     var onClose: (() -> Void)? = nil
     @AppStorage(DailyQuote.settingKey) private var showQuote = true
+    @AppStorage(CloudStudy.consentKey) private var cloudAI = false
     @Environment(AppModel.self) private var model
     @State private var showLogin = false
     @State private var confirmLogout = false
@@ -84,6 +85,19 @@ struct SettingsView: View {
                     Text("Affichage")
                 } footer: {
                     Text("Une phrase motivante en haut de l'écran à chaque ouverture de Rose. Elle change chaque jour.")
+                }
+
+                if CloudStudy.configured {
+                    Section {
+                        Toggle(isOn: $cloudAI) {
+                            Label("IA en ligne pour réviser", systemImage: "sparkles.rectangle.stack")
+                        }
+                        .onChange(of: cloudAI) { _, allowed in CloudStudy.answer(allowed) }
+                    } header: {
+                        Text("Réviser")
+                    } footer: {
+                        Text("Activée, Rose envoie le texte de ton cours à une IA en ligne (Cloudflare) pour préparer fiches, quiz et cartes ; rien n'est gardé. Désactivée, tout est préparé sur ton iPhone par Apple Intelligence.")
+                    }
                 }
 
                 Section("À propos") {
