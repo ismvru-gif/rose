@@ -219,7 +219,17 @@ enum CloudStudy {
     }()
     nonisolated(unsafe) private static var pausedUntil = Date.distantPast
 
-    static var isOn: Bool { endpoint != nil && Date() >= pausedUntil }
+    /// Accord de l'élève (règle 5.1.2 d'Apple) : rien ne part en ligne avant qu'il ait dit oui.
+    static let consentKey = "rose.cloudAI.allowed"
+    static let askedKey = "rose.cloudAI.asked"
+    static var configured: Bool { endpoint != nil }
+    static var needsConsent: Bool { configured && !UserDefaults.standard.bool(forKey: askedKey) }
+    static func answer(_ allowed: Bool) {
+        UserDefaults.standard.set(true, forKey: askedKey)
+        UserDefaults.standard.set(allowed, forKey: consentKey)
+    }
+
+    static var isOn: Bool { configured && UserDefaults.standard.bool(forKey: consentKey) && Date() >= pausedUntil }
 
     static func ask<T: CloudSchema>(_ request: String, lesson: String, instructions: String, as type: T.Type) async throws -> T {
         guard let endpoint else { throw StudyError("IA en ligne non configurée.") }
