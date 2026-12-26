@@ -37,6 +37,21 @@ const nativeFetcher = (req) =>
 
 let session = null;
 
+// Le jeton Pronote ne sert qu'une fois : Swift enregistre le nouveau dès qu'il arrive.
+const hooks = {
+  onAuthenticationSent: () => g.__native.tokenSent?.(),
+  onTokenIssued: (information) => g.__native.tokenIssued?.(JSON.stringify(information)),
+};
+
+// La session en cours n'est remplacée qu'une fois la nouvelle connexion terminée :
+// une demande lancée pendant ce temps ne tombe pas sur une session à moitié ouverte.
+const open = async (login) => {
+  const next = pronote.createSessionHandle(nativeFetcher);
+  const information = await login(next);
+  session = next;
+  return information;
+};
+
 const cleanText = (html) =>
   decode(
     String(html || "")
@@ -61,34 +76,37 @@ const wrap = (fn) => (...args) => {
 g.RoseEngine = {
   // qr: texte brut du QR code (JSON), pin: 4 chiffres choisis sur Pronote
   loginQr: wrap(async (qrText, pin, deviceUUID) => {
-    session = pronote.createSessionHandle(nativeFetcher);
     const qr = typeof qrText === "string" ? JSON.parse(qrText) : qrText;
-    return pronote.loginQrCode(session, { deviceUUID, pin, qr });
+    return open((next) => pronote.loginQrCode(next, { deviceUUID, pin, qr }, hooks));
   }),
 
   // Connexion directe (identifiant / mot de passe Pronote, sans ENT)
   loginCredentials: wrap(async (url, username, password, deviceUUID) => {
-    session = pronote.createSessionHandle(nativeFetcher);
-    return pronote.loginCredentials(session, {
+    return open((next) => pronote.loginCredentials(next, {
       url, username, password, kind: pronote.AccountKind.STUDENT, deviceUUID,
-    });
+    }, hooks));
   }),
 
   // refresh: objet renvoyé par une connexion précédente
   loginToken: wrap(async (refreshText, deviceUUID) => {
     const r = JSON.parse(refreshText);
-    session = pronote.createSessionHandle(nativeFetcher);
-    return pronote.loginToken(session, {
+    const attempt = (plainToken) => open((next) => pronote.loginToken(next, {
       url: r.url, kind: r.kind, username: r.username, token: r.token,
-      deviceUUID, navigatorIdentifier: r.navigatorIdentifier,
-    });
+      deviceUUID, navigatorIdentifier: r.navigatorIdentifier, plainToken,
+    }, hooks));
+    try {
+      return await attempt(false);
+    } catch (e) {
+      if (e?.name !== "BadCredentialsError") throw e;
+      return attempt(true); // deux essais au plus : Pronote bloque une adresse qui insiste
+    }
   }),
 
   // Devoirs + contrôles prévus à l'emploi du temps entre deux dates ISO
   fetchAll: wrap(async (fromISO, toISO) => {
     if (!session) throw new Error("NotLoggedIn: pas de session");
     const from = new Date(fromISO), to = new Date(toISO);
-    const out = { assignments: [], tests: [], student: session.user?.resources?.[0]?.name ?? null };
+    const out = { assignments: [], tests: [], lessons: null, student: session.user?.resources?.[0]?.name ?? null };
 
     const assignments = await pronote.assignmentsFromIntervals(session, from, to);
     for (const a of assignments) {
@@ -106,8 +124,10 @@ g.RoseEngine = {
     try {
       const timetable = await pronote.timetableFromIntervals(session, from, to);
       pronote.parseTimetable(session, timetable, {
-        withSuperposedCanceledClasses: false, withCanceledClasses: false, withPlannedClasses: true,
+        withSuperposedCanceledClasses: false, withCanceledClasses: true, withPlannedClasses: true,
       });
+      // Le même emploi du temps sert aux contrôles, à l'écran « EDT » et aux widgets : une seule demande.
+      out.lessons = (timetable.classes || []).map(lessonJSON).filter((l) => l.start && l.end);
       for (const c of timetable.classes || []) {
         if (c.is === "lesson" && c.test && !c.canceled) {
           out.tests.push({
@@ -135,6 +155,13 @@ g.RoseEngine = {
 // ---------- Notes, bulletins, vie scolaire… (ajouté pour « tout Pronote ») ----------
 
 const iso = (d) => (d instanceof Date && !isNaN(d) ? d.toISOString() : null);
+const lessonJSON = (c) => ({
+  id: c.id, kind: c.is, start: iso(c.startDate), end: iso(c.endDate),
+  subject: c.subject?.name ?? c.title ?? (c.is === "detention" ? "Retenue" : c.is === "activity" ? "Activité" : "Cours"),
+  teachers: c.teacherNames || [], rooms: c.classrooms || [], groups: c.groupNames || [],
+  canceled: !!c.canceled, status: c.status || null, test: !!c.test, exempted: !!c.exempted,
+  color: c.backgroundColor || null, notes: c.notes || null,
+});
 const need = () => { if (!session) throw new Error("NotLoggedIn: pas de session"); };
 const tabOf = (location) => session.user?.resources?.[0]?.tabs?.get(location);
 const periodOf = (location, id) => {
@@ -257,13 +284,7 @@ g.RoseEngine.fetchTimetable = wrap(async (fromISO, toISO) => {
   need();
   const timetable = await pronote.timetableFromIntervals(session, new Date(fromISO), new Date(toISO));
   pronote.parseTimetable(session, timetable, { withSuperposedCanceledClasses: false, withCanceledClasses: true, withPlannedClasses: true });
-  return (timetable.classes || []).map((c) => ({
-    id: c.id, kind: c.is, start: iso(c.startDate), end: iso(c.endDate),
-    subject: c.subject?.name ?? c.title ?? (c.is === "detention" ? "Retenue" : c.is === "activity" ? "Activité" : "Cours"),
-    teachers: c.teacherNames || [], rooms: c.classrooms || [], groups: c.groupNames || [],
-    canceled: !!c.canceled, status: c.status || null, test: !!c.test, exempted: !!c.exempted,
-    color: c.backgroundColor || null, notes: c.notes || null,
-  }));
+  return (timetable.classes || []).map(lessonJSON);
 });
 
 g.RoseEngine.fetchNews = wrap(async () => {

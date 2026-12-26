@@ -22,6 +22,7 @@ struct GradesView: View {
                     if !model.isLoggedIn {
                         ConnectCard { showLogin = true }
                     } else {
+                        ReconnectBanner()
                         Picker("Rubrique", selection: $section) {
                             ForEach(Section.allCases) { Text($0.rawValue).tag($0) }
                         }
@@ -117,7 +118,7 @@ struct GradesView: View {
     }
 
     private func color(for grade: Grade, in overview: GradesOverview) -> Color {
-        Color(hex: overview.subjects.first { $0.id == grade.subjectID || $0.name == grade.subject }?.color)
+        Subjects.color(grade.subject, overview.subjects.first { $0.id == grade.subjectID || $0.name == grade.subject }?.color)
     }
 }
 
@@ -186,19 +187,19 @@ struct AverageHeader: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Moyenne générale").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(overall?.label ?? "–")
+                    Text(ScaledGrade(overall?.points, label: overall?.label).value)
                         .font(.system(size: 34, weight: .heavy, design: .rounded))
                         .foregroundStyle(gradeColor(overall?.points))
                         .contentTransition(.numericText())
-                    Text("/20").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(ScaledGrade(overall?.points, label: overall?.label).suffix).font(.callout.weight(.semibold)).foregroundStyle(.secondary)
                 }
             }
             Spacer()
             if let classOverall {
                 VStack(alignment: .trailing, spacing: 4) {
                     Text("Classe").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    Text(classOverall.label).font(.title3.weight(.bold).monospacedDigit())
-                    if let me = overall?.points, let them = classOverall.points {
+                    Text(ScaledGrade(classOverall.points, label: classOverall.label).value).font(.title3.weight(.bold).monospacedDigit())
+                    if Appearance.shared.gradeScale == .twenty, let me = overall?.points, let them = classOverall.points {
                         let gap = me - them
                         Text((gap >= 0 ? "+" : "") + String(format: "%.2f", gap).replacingOccurrences(of: ".", with: ","))
                             .font(.caption.weight(.bold))
@@ -219,7 +220,7 @@ struct GradeRow: View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 3).fill(color).frame(width: 5, height: 40)
             VStack(alignment: .leading, spacing: 3) {
-                Text(grade.subject.capitalized(with: Date.frLocale)).font(.headline).lineLimit(1)
+                Text(Subjects.title(grade.subject)).font(.headline).lineLimit(1)
                 Text([grade.comment.isEmpty ? nil : grade.comment, grade.date.map { $0.fr(.dateTime.day().month(.abbreviated)) }]
                     .compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -247,7 +248,7 @@ struct GradeDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(grade.subject.capitalized(with: Date.frLocale)).font(.title2.weight(.bold))
+                    Text(Subjects.title(grade.subject)).font(.title2.weight(.bold))
                     if !grade.comment.isEmpty { Text(grade.comment).foregroundStyle(.secondary) }
                     if let date = grade.date { Text(date.dayLabel).font(.subheadline).foregroundStyle(.secondary) }
                 }
@@ -308,22 +309,46 @@ struct FileButton: View {
     }
 }
 
+/// Une moyenne dans l'échelle choisie (Personnalisation › Moyennes). Les notes des profs restent telles quelles.
+struct ScaledGrade {
+    var value: String
+    var suffix = ""
+
+    init(_ on20: Double?, label: String?) {
+        guard let on20 else { value = label ?? "–"; return }
+        func number(_ v: Double) -> String { String(format: "%.2f", v).replacingOccurrences(of: ".", with: ",") }
+        switch Appearance.shared.gradeScale {
+        case .twenty: value = label ?? number(on20); suffix = "/20"
+        case .ten: value = number(on20 / 2); suffix = "/10"
+        case .percent: value = String(Int((on20 * 5).rounded())); suffix = " %"
+        case .letters:
+            // Repères courants : A à partir de 16, B 14, C 12, D 10, E 8, puis F.
+            value = on20 >= 16 ? "A" : on20 >= 14 ? "B" : on20 >= 12 ? "C" : on20 >= 10 ? "D" : on20 >= 8 ? "E" : "F"
+        }
+    }
+}
+
 struct SubjectRow: View {
     let subject: SubjectAverage
 
+    private func scaled(_ grade: GradeValue) -> String {
+        let grade = ScaledGrade(grade.points.map { $0 / (subject.outOf?.points ?? 20) * 20 }, label: grade.label)
+        return Appearance.shared.gradeScale == .percent ? grade.value + grade.suffix : grade.value
+    }
+
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 3).fill(Color(hex: subject.color)).frame(width: 5, height: 44)
+            RoundedRectangle(cornerRadius: 3).fill(Subjects.color(subject.name, subject.color)).frame(width: 5, height: 44)
             VStack(alignment: .leading, spacing: 4) {
-                Text(subject.name.capitalized(with: Date.frLocale)).font(.headline).lineLimit(2)
+                Text(Subjects.title(subject.name)).font(.headline).lineLimit(2)
                 HStack(spacing: 10) {
-                    if let c = subject.classAverage { Text("Classe \(c.label)") }
-                    if let mn = subject.min, let mx = subject.max { Text("\(mn.label) – \(mx.label)") }
+                    if let c = subject.classAverage { Text("Classe \(scaled(c))") }
+                    if let mn = subject.min, let mx = subject.max { Text("\(scaled(mn)) – \(scaled(mx))") }
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(subject.student?.label ?? "–")
+            Text(subject.student.map(scaled) ?? "–")
                 .font(.title2.weight(.heavy).monospacedDigit())
                 .foregroundStyle(gradeColor(subject.student?.points.map { p in p / (subject.outOf?.points ?? 20) * 20 }))
         }
@@ -341,8 +366,8 @@ struct SubjectDetail: View {
                 SubjectRow(subject: subject)
                 if grades.count > 1 { GradeChart(grades: grades) }
                 ForEach(grades.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }) { grade in
-                    NavigationLink { GradeDetail(grade: grade, subjectColor: Color(hex: subject.color)) } label: {
-                        GradeRow(grade: grade, color: Color(hex: subject.color))
+                    NavigationLink { GradeDetail(grade: grade, subjectColor: Subjects.color(subject.name, subject.color)) } label: {
+                        GradeRow(grade: grade, color: Subjects.color(subject.name, subject.color))
                     }
                     .buttonStyle(.plain)
                 }
@@ -350,7 +375,7 @@ struct SubjectDetail: View {
             .padding()
         }
         .background(RoseBackground())
-        .navigationTitle(subject.name.capitalized(with: Date.frLocale))
+        .navigationTitle(Subjects.title(subject.name))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -368,7 +393,7 @@ struct GradeChart: View {
                 let y = { (v: Double) in h - CGFloat(v / 20) * h }
                 ZStack {
                     Path { p in p.move(to: CGPoint(x: 0, y: y(10))); p.addLine(to: CGPoint(x: w, y: y(10))) }
-                        .stroke(.white.opacity(0.15), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .stroke(Color.primary.opacity(0.15), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                     Path { p in
                         for (i, point) in points.enumerated() {
                             let pt = CGPoint(x: CGFloat(i) * step, y: y(point.1))
@@ -412,8 +437,8 @@ struct GradebookSection: View {
                         }
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(selected ? Color.rose : Color.white.opacity(0.08), in: .capsule)
-                        .foregroundStyle(selected ? .black : .primary)
+                        .background(selected ? Color.rose : Color.primary.opacity(0.08), in: .capsule)
+                        .foregroundStyle(selected ? Color.onRose : Color.primary)
                     }
                 }
             }
@@ -438,7 +463,7 @@ struct GradebookSection: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(s.name.capitalized(with: Date.frLocale)).font(.headline)
+                                Text(Subjects.title(s.name)).font(.headline)
                                 if !s.teachers.isEmpty { Text(s.teachers.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary) }
                             }
                             Spacer()
@@ -449,7 +474,7 @@ struct GradebookSection: View {
                             }
                         }
                         ForEach(s.assessments, id: \.self) { text in
-                            Text("« \(text) »").font(.callout).italic().foregroundStyle(.white.opacity(0.85))
+                            Text("« \(text) »").font(.callout).italic().foregroundStyle(.primary.opacity(0.85))
                         }
                     }
                     .glassCard(radius: 20, padding: 14)
@@ -478,7 +503,7 @@ struct SkillsSection: View {
             if list.isEmpty { Placeholder(text: "Aucune évaluation de compétences pour cette période.", icon: "star.circle") }
             ForEach(list.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }) { e in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(e.subject.capitalized(with: Date.frLocale)).font(.caption.weight(.bold)).foregroundStyle(Color.rose)
+                    Text(Subjects.title(e.subject)).font(.caption.weight(.bold)).foregroundStyle(Color.rose)
                     Text(e.name).font(.headline)
                     Text([e.teacher, e.date?.fr(.dateTime.day().month(.wide))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
@@ -508,7 +533,7 @@ struct SkillsSection: View {
         case "B", "AB": return .rose
         case "C", "I": return .orange
         case "D": return .red
-        default: return .white.opacity(0.6)
+        default: return Color.primary.opacity(0.6)
         }
     }
 }

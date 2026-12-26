@@ -27,3 +27,13 @@ La reconnexion par jeton est refusée par le serveur de démo (comptes de démo 
    Testé sur le serveur de démo : notes, bulletin du trimestre 1 et son PDF, compétences, absences, emploi du
    temps, cantine, messagerie, cahier de textes. Actualités : liste vide sur la démo (format non vérifié avec
    une vraie actualité).
+5. Reconnexion par jeton, le 26/12/2026 (fin des déconnexions incessantes) :
+   - `src/api/private/identify.ts` et `src/api/helpers/login.ts` : Pronote 2026 attend aussi le jeton dans le champ
+     `loginTokenSAV` de l'identification. Sans lui, la reconnexion est refusée. Même correction que Pawnote-LTS
+     (utilisé par Papillon) le 01/09/2026. Si le serveur refuse quand même, un seul second essai est fait avec le
+     champ vide (`plainToken`), comme les versions plus anciennes de Pronote ;
+   - `src/api/helpers/login.ts`, `LoginHooks` : `onTokenIssued` transmet le nouveau jeton à l'app dès que Pronote le
+     donne, avant toute autre requête. Un jeton ne sert qu'une fois : si l'app était coupée juste après, le nouveau
+     était perdu et l'ancien ne valait plus rien. `onAuthenticationSent` dit que l'ancien jeton vient d'être utilisé.
+   Essais : `node test/token-test.mjs` (jeton transmis même si la connexion est coupée juste après). Le serveur de
+   démo refuse la reconnexion par jeton, avec ou sans la correction : elle ne se vérifie qu'avec un vrai compte.

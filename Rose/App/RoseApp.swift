@@ -15,19 +15,28 @@ struct RoseApp: App {
             RootView()
                 .environment(model)
                 .environment(notebook)
-                .preferredColorScheme(.dark)
                 .tint(.rose)
+                .fontDesign(Appearance.shared.look.letters.design)
+                .fontWidth(Appearance.shared.look.letters.width)
+                .onOpenURL { Router.shared.open($0) }
         }
         .onChange(of: phase) { _, newPhase in
             switch newPhase {
-            case .active: Task { await model.sync() }
+            case .active:
+                Appearance.shared.apply()
+                WidgetBridge.notebook = notebook
+                model.reloadIfEmpty()
+                notebook.reloadIfEmpty()
+                SchoolStore.shared.reloadIfEmpty()
+                WidgetBridge.changed()
+                Task { await model.sync(.opened) }
             case .background: AppModel.scheduleBackgroundRefresh()
             default: break
             }
         }
         .backgroundTask(.appRefresh(AppModel.refreshTaskID)) {
             AppModel.scheduleBackgroundRefresh()
-            await AppModel.shared.sync(background: true)
+            await AppModel.shared.sync(.background)
         }
     }
 }
@@ -36,16 +45,23 @@ struct RootView: View {
     @AppStorage(RoseTab.storageKey) private var order = RoseTab.defaultOrder
     @AppStorage(DailyQuote.settingKey) private var showQuote = true
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selection: RoseTab = RoseTab.saved.first ?? .homework
+    @State private var router = Router.shared
+    private var look: Appearance { Appearance.shared }
     @State private var quote: String?
     @State private var hideTask: Task<Void, Never>?
 
     var body: some View {
-        TabView(selection: $selection) {
-            ForEach(RoseTab.list(from: order)) { tab in
-                Tab(tab.title, systemImage: tab.icon, value: tab) { tab.screen }
+        TabView(selection: $router.tab) {
+            ForEach(RoseTab.list(from: order).filter { !look.hiddenTabs.contains($0.rawValue) }) { tab in
+                Tab(value: tab) { tab.screen } label: {
+                    if look.showsTabNames { Label(tab.title, systemImage: tab.icon) }
+                    else { Image(systemName: tab.icon).accessibilityLabel(tab.title) }
+                }
             }
         }
+        .tabBarMinimizeBehavior(look.shrinksTabBar ? .onScrollDown : .never)
+        .sheet(item: $router.covering) { tab in tab.screen }
+        .sheet(isPresented: $router.reviewing) { QuickReviewView() }
         .overlay(alignment: .top) {
             if let quote {
                 QuoteBanner(text: quote)
@@ -185,7 +201,7 @@ enum RoseTab: String, CaseIterable, Identifiable, Hashable {
         case .grades: "Notes"
         case .timetable: "EDT"
         case .school: "École"
-        case .notebook: "Pense"
+        case .notebook: "Réviser"
         }
     }
 
@@ -195,7 +211,7 @@ enum RoseTab: String, CaseIterable, Identifiable, Hashable {
         case .grades: "chart.bar.doc.horizontal"
         case .timetable: "calendar.day.timeline.left"
         case .school: "graduationcap"
-        case .notebook: "book.closed"
+        case .notebook: "sparkles.rectangle.stack"
         }
     }
 
@@ -223,4 +239,6 @@ enum RoseTab: String, CaseIterable, Identifiable, Hashable {
     }
 
     static var saved: [RoseTab] { list(from: UserDefaults.standard.string(forKey: storageKey) ?? defaultOrder) }
+    /// Les onglets affichés en bas, dans l'ordre.
+    static var visible: [RoseTab] { saved.filter { !Appearance.shared.hiddenTabs.contains($0.rawValue) } }
 }

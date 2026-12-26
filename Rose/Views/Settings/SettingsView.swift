@@ -13,9 +13,24 @@ struct SettingsView: View {
         @Bindable var model = model
         NavigationStack {
             Form {
+                Section {
+                    NavigationLink { PersonalizeView() } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Personnalisation").font(.headline)
+                                Text("Couleurs, thème, fond, police, logo, matières, onglets").font(.caption).foregroundStyle(.secondary)
+                            }
+                        } icon: { Image(systemName: "paintbrush.fill").foregroundStyle(Color.rose) }
+                        .padding(.vertical, 4)
+                    }
+                }
+
                 Section("Pronote") {
                     if model.isLoggedIn {
                         LabeledContent("Compte", value: model.studentName ?? "Connecté")
+                        if model.needsReconnect {
+                            Button("Se reconnecter", systemImage: "qrcode.viewfinder") { showLogin = true }.foregroundStyle(.orange)
+                        }
                         if let last = model.lastSync {
                             LabeledContent("Dernière synchro", value: last.fr(.dateTime.day().month().hour().minute()))
                         }
@@ -28,6 +43,7 @@ struct SettingsView: View {
                                 if model.syncing { ProgressView() }
                             }
                         }
+                        NavigationLink { ConnectionLogView() } label: { Label("État de la connexion", systemImage: "waveform.path.ecg") }
                         Button("Se déconnecter", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                             confirmLogout = true
                         }
@@ -73,16 +89,9 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    NavigationLink {
-                        TabOrderView()
-                    } label: {
-                        Label("Ordre des onglets", systemImage: "square.grid.3x1.below.line.grid.1x2")
-                    }
                     Toggle(isOn: $showQuote) {
                         Label("Phrase du jour", systemImage: "sparkles")
                     }
-                } header: {
-                    Text("Affichage")
                 } footer: {
                     Text("Une phrase motivante en haut de l'écran à chaque ouverture de Rose. Elle change chaque jour.")
                 }
@@ -134,29 +143,48 @@ struct SettingsView: View {
     }
 }
 
-/// Réglages › Onglets : glisser les onglets pour changer leur place dans la barre du bas.
+/// Personnalisation › Onglets : ordre, onglets cachés, noms.
 struct TabOrderView: View {
     @AppStorage(RoseTab.storageKey) private var order = RoseTab.defaultOrder
+    @State private var look = Appearance.shared
+
+    private var tabs: [RoseTab] { RoseTab.list(from: order) }
+    private var shown: Int { tabs.filter { !look.hiddenTabs.contains($0.rawValue) }.count }
 
     var body: some View {
         List {
             Section {
-                ForEach(RoseTab.list(from: order)) { tab in
-                    Label(tab.title, systemImage: tab.icon)
+                ForEach(tabs) { tab in
+                    let hidden = look.hiddenTabs.contains(tab.rawValue)
+                    HStack {
+                        Label(tab.title, systemImage: tab.icon).foregroundStyle(hidden ? .secondary : .primary)
+                        Spacer()
+                        Button {
+                            if hidden { look.hiddenTabs.remove(tab.rawValue) } else { look.hiddenTabs.insert(tab.rawValue) }
+                            if !RoseTab.visible.contains(Router.shared.tab) { Router.shared.tab = RoseTab.visible.first ?? .homework }
+                            Haptics.tap()
+                        } label: { Image(systemName: hidden ? "eye.slash" : "eye.fill").foregroundStyle(hidden ? Color.secondary : Color.rose) }
+                        .buttonStyle(.borderless)
+                        .disabled(!hidden && shown <= 2)
+                        .accessibilityLabel(hidden ? "Afficher \(tab.title)" : "Cacher \(tab.title)")
+                    }
                 }
                 .onMove { from, to in
-                    var tabs = RoseTab.list(from: order)
-                    tabs.move(fromOffsets: from, toOffset: to)
-                    order = tabs.map(\.rawValue).joined(separator: ",")
+                    var moved = tabs
+                    moved.move(fromOffsets: from, toOffset: to)
+                    order = moved.map(\.rawValue).joined(separator: ",")
                 }
             } footer: {
-                Text("Fais glisser les onglets avec les trois traits. Le premier de la liste est celui qui s'ouvre au lancement.")
+                Text("Glisse les onglets avec les trois traits, touche l'œil pour en cacher un (il en reste toujours deux). Le premier s'ouvre au lancement.")
             }
             Section {
-                Button("Remettre l'ordre de départ", systemImage: "arrow.counterclockwise") {
-                    order = RoseTab.defaultOrder
+                Toggle("Noms sous les icônes", isOn: $look.showsTabNames)
+                Toggle("Réduire la barre quand je descends", isOn: $look.shrinksTabBar)
+            }
+            Section {
+                Button("Remettre comme au départ", systemImage: "arrow.counterclockwise") {
+                    order = RoseTab.defaultOrder; look.hiddenTabs = []; look.showsTabNames = true; look.shrinksTabBar = false
                 }
-                .disabled(order == RoseTab.defaultOrder)
             }
         }
         .environment(\.editMode, .constant(.active))
@@ -164,6 +192,30 @@ struct TabOrderView: View {
         .background(RoseBackground())
         .navigationTitle("Onglets")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Réglages › État de la connexion : ce qui s'est passé avec Pronote, sans clé ni nom. Utile si un souci revient.
+struct ConnectionLogView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            Section {
+                Label(model.needsReconnect ? "Pronote demande une reconnexion" : "Tout va bien", systemImage: model.needsReconnect ? "key.horizontal.fill" : "checkmark.seal.fill")
+                    .foregroundStyle(model.needsReconnect ? .orange : .green)
+            } footer: {
+                Text("Pronote change la clé de connexion à chaque visite. Rose l'enregistre tout de suite et ne l'efface jamais toute seule.")
+            }
+            Section("Journal") {
+                if ConnectionLog.lines.isEmpty { Text("Rien pour l'instant").foregroundStyle(.secondary) }
+                ForEach(Array(ConnectionLog.lines.enumerated()), id: \.offset) { Text($1).font(.footnote.monospaced()) }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(RoseBackground())
+        .navigationTitle("Connexion").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ShareLink(item: ConnectionLog.lines.joined(separator: "\n")) }
     }
 }
 
@@ -175,11 +227,13 @@ struct AboutLicensesView: View {
                 block("Application non officielle",
                       "Rose n'est pas une application officielle de Pronote et n'est pas affiliée à Index Éducation. Pronote est une marque d'Index Éducation.")
                 block("Confidentialité",
-                      "Rose n'a aucun serveur, aucune publicité et aucun suivi. Elle se connecte directement depuis ton iPhone au serveur Pronote de ton établissement. Ton jeton de connexion reste dans le trousseau de l'iPhone, et tes devoirs, notes et bulletins sont gardés uniquement sur l'iPhone pour s'afficher hors ligne. Se déconnecter les efface.")
+                      "Rose n'a ni compte, ni publicité, ni suivi. Elle se connecte directement depuis ton iPhone au serveur Pronote de ton établissement. Ta connexion reste dans le trousseau de l'iPhone, et tes devoirs, notes et bulletins sont gardés uniquement sur l'iPhone pour s'afficher hors ligne. Se déconnecter les efface. Les widgets lisent ces données sur l'iPhone et n'affichent jamais tes notes. Un cours que tu ajoutes part vers l'IA en ligne seulement si tu l'as autorisé, et rien n'y est gardé.")
                 block("Logiciel libre",
                       "Rose est distribuée sous licence GNU GPL version 3. Son code source est public, ainsi que les modifications apportées à Pawnote.")
                 block("Pawnote",
                       "Pawnote (LiterateInk), licence GNU GPL version 3. Bibliothèque qui permet de lire Pronote.")
+                block("Papillon",
+                      "Les couleurs proposées pour les matières et plusieurs idées de personnalisation viennent de Papillon, une autre app libre (GNU GPL version 3).")
                 if let url = URL(string: "https://www.gnu.org/licenses/gpl-3.0.html") {
                     Link(destination: url) {
                         Label("Lire la licence GNU GPL v3", systemImage: "arrow.up.right.square")

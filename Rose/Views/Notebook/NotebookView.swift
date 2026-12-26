@@ -2,11 +2,12 @@ import SwiftUI
 
 struct NotebookView: View {
     @Environment(NotebookStore.self) private var store
-    @State private var section: Section = .notes
+    @State private var section: Section = .study
+    @State private var studying: StudyTarget?
     @State private var path = NavigationPath()
 
     enum Section: String, CaseIterable, Identifiable {
-        case notes = "Notes", maps = "Cartes mentales"
+        case study = "Studio", notes = "Notes", maps = "Cartes mentales"
         var id: String { rawValue }
     }
 
@@ -26,7 +27,9 @@ struct NotebookView: View {
                     }
                     .pickerStyle(.segmented)
 
-                    if section == .notes {
+                    if section == .study {
+                        StudyHome(target: $studying)
+                    } else if section == .notes {
                         if store.notes.isEmpty {
                             empty("Aucune note", "square.and.pencil", "Note tout ce que tu veux ne pas oublier.")
                         }
@@ -61,16 +64,19 @@ struct NotebookView: View {
                 .padding(.bottom, 30)
             }
             .background(RoseBackground())
-            .navigationTitle("Pense")
+            .navigationTitle("Réviser")
+            .sheet(item: $studying, onDismiss: store.dropEmptyNotes) { StudyView(noteID: $0.id, start: $0.start) }
             .settingsButton()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Nouveau", systemImage: "plus") {
-                        Haptics.tap()
-                        if section == .notes {
-                            path.append(Route.note(store.newNote().id))
-                        } else {
-                            path.append(Route.map(store.newMap().id))
+                    if section != .study {
+                        Button("Nouveau", systemImage: "plus") {
+                            Haptics.tap()
+                            if section == .notes {
+                                path.append(Route.note(store.newNote().id))
+                            } else {
+                                path.append(Route.map(store.newMap().id))
+                            }
                         }
                     }
                 }
@@ -205,7 +211,10 @@ struct NoteEditor: View {
             .sheet(isPresented: $studying) { StudyView(noteID: id) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Réviser", systemImage: "sparkles") { bodyFocused = false; studying = true }
+                    Button { bodyFocused = false; studying = true } label: {
+                        Label("Réviser", systemImage: "sparkles").labelStyle(.titleAndIcon).font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.glassProminent)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(note.pinned ? "Désépingler" : "Épingler",
@@ -224,7 +233,8 @@ struct NoteEditor: View {
                 // On ne garde pas les notes vides
                 if let n = store.notes.first(where: { $0.id == id }),
                    n.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   n.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                   n.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   n.study == nil, (n.sources ?? []).isEmpty {
                     store.delete(n)
                 }
             }

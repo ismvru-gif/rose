@@ -51,6 +51,7 @@ struct HomeworkView: View {
                     if !model.isLoggedIn {
                         ConnectCard { showLogin = true }
                     } else {
+                        ReconnectBanner()
                         if let error = model.lastError {
                             Label(error, systemImage: "exclamationmark.triangle.fill")
                                 .font(.footnote)
@@ -58,6 +59,7 @@ struct HomeworkView: View {
                         }
 
                         NextEvalCard(items: upcomingEvals) { selectedID = $0.id }
+                        ReviewShortcut(evals: upcomingEvals)
 
                         Picker("Filtre", selection: $filter) {
                             ForEach(Filter.allCases) { Text($0.rawValue).tag($0) }
@@ -109,6 +111,11 @@ struct HomeworkView: View {
                 }
             }
             .refreshable { await model.sync() }
+            .onChange(of: Router.shared.homeworkID, initial: true) { _, id in
+                guard let id else { return }
+                if model.homework.contains(where: { $0.id == id }) { selectedID = id }
+                Router.shared.homeworkID = nil
+            }
             .sheet(isPresented: $showLogin) { LoginView() }
             .sheet(item: Binding(get: { selectedID.map(IDBox.init) }, set: { selectedID = $0?.id })) { box in
                 HomeworkDetail(id: box.id)
@@ -145,8 +152,8 @@ struct HomeworkRow: View {
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 8) {
-                    Circle().fill(Color(hex: item.colorHex)).frame(width: 8, height: 8)
-                    Text(item.subject)
+                    Circle().fill(Subjects.color(item.subject, item.colorHex)).frame(width: 8, height: 8)
+                    Text(Subjects.title(item.subject))
                         .font(.subheadline.weight(.bold))
                         .lineLimit(1)
                     Spacer(minLength: 4)
@@ -188,13 +195,13 @@ struct NextEvalCard: View {
                         .font(.caption.weight(.heavy))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(Color.rose, in: .capsule)
-                        .foregroundStyle(.black)
+                        .foregroundStyle(Color.onRose)
                 }
             }
             if let first = items.first {
                 Button { onSelect(first) } label: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(first.subject)
+                        Text(Subjects.title(first.subject))
                             .font(.largeTitle.weight(.bold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -215,18 +222,20 @@ struct NextEvalCard: View {
                             ForEach(items.dropFirst()) { item in
                                 Button { onSelect(item) } label: {
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(item.subject).font(.subheadline.weight(.bold)).lineLimit(1)
+                                        Text(Subjects.title(item.subject)).font(.subheadline.weight(.bold)).lineLimit(1)
                                         Text(short(item.due)).font(.caption).foregroundStyle(.secondary)
                                     }
                                     .padding(.horizontal, 12).padding(.vertical, 8)
-                                    .background(.white.opacity(0.10), in: .rect(cornerRadius: 14))
+                                    .background(Color.primary.opacity(0.10), in: .rect(cornerRadius: 14))
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
                     }
                     .padding(.top, 6)
-                    .scrollClipDisabled()
+                    // La rangée va jusqu'aux bords de la carte, sans en sortir.
+                    .contentMargins(.horizontal, 20, for: .scrollContent)
+                    .padding(.horizontal, -20)
                 }
             } else {
                 Text("Rien en vue 🌸")

@@ -43,7 +43,7 @@ final class CalendarSync {
             event.calendar = calendar
             let eval = isEval(item)
             let prefix = item.done ? "✅ " : (eval ? "🎯 ÉVAL · " : "📚 ")
-            event.title = prefix + item.subject
+            event.title = prefix + Subjects.name(item.subject)
             event.notes = item.text
             event.location = item.room
             if item.kind == .test, let end = item.end {

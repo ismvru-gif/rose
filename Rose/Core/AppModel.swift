@@ -6,7 +6,7 @@ import BackgroundTasks
 @Observable
 final class AppModel {
     static let shared = AppModel()
-    static let refreshTaskID = "com.rose.refresh"
+    nonisolated static let refreshTaskID = "com.rose.refresh"
 
     // Devoirs
     private(set) var homework: [Homework] = JSONStore.load([Homework].self, from: "homework") ?? []
@@ -35,7 +35,12 @@ final class AppModel {
         didSet { UserDefaults.standard.set(newGradeAlerts, forKey: "rose.gradeAlerts") }
     }
 
-    private(set) var isLoggedIn: Bool = Keychain.get("refresh") != nil || AppModel.previewMode
+    /// La connexion à Pronote (une seule reconnexion à la fois, clé jamais perdue).
+    let session: PronoteSession
+
+    /// Un compte est relié : les données s'affichent, même si Pronote demande de se reconnecter.
+    var isLoggedIn: Bool { session.status != .none || AppModel.previewMode }
+    var needsReconnect: Bool { session.status == .needsReconnect && !AppModel.previewMode }
 
     /// Versions de test seulement : « -roseApercu » affiche les données déjà enregistrées, sans se connecter à Pronote.
     static var previewMode: Bool {
@@ -45,13 +50,33 @@ final class AppModel {
         false
         #endif
     }
-    private var sessionReady = false
 
-    private var deviceUUID: String {
-        if let id = Keychain.get("device") { return id }
-        let id = UUID().uuidString
-        Keychain.set(id, for: "device")
-        return id
+    private init() {
+        let keychain = Keychain()
+        let vault = TokenVault(store: keychain)
+        let engine = PronoteEngine.shared
+        let saved = JSONStore.load([Homework].self, from: "homework") ?? []
+        engine.onTokenIssued = { vault.save($0) }
+        session = PronoteSession(store: keychain, vault: vault, hasSavedData: !saved.isEmpty, hooks: .init(
+            loginToken: { try await engine.loginToken(refresh: $0, deviceUUID: $1) },
+            loginPassword: { try await engine.loginCredentials(url: $0, username: $1, password: $2, deviceUUID: $3) },
+            keepAlive: {
+                // Rose quittée pendant la reconnexion : iOS nous laisse la terminer.
+                final class Box { var id = UIBackgroundTaskIdentifier.invalid }
+                let box = Box()
+                let end = { if box.id != .invalid { UIApplication.shared.endBackgroundTask(box.id); box.id = .invalid } }
+                box.id = UIApplication.shared.beginBackgroundTask(withName: "Connexion Pronote") { end() }
+                return end
+            },
+            log: ConnectionLog.add))
+    }
+
+    /// iOS prépare parfois l'app avant le premier déverrouillage : les fichiers étaient illisibles, on les relit.
+    func reloadIfEmpty() {
+        if homework.isEmpty, let saved = JSONStore.load([Homework].self, from: "homework"), !saved.isEmpty {
+            homework = saved
+            evalOverrides = JSONStore.load([String: Bool].self, from: "overrides") ?? evalOverrides
+        }
     }
 
     // MARK: - Éval ?
@@ -69,23 +94,18 @@ final class AppModel {
     // MARK: - Connexion
 
     func loginQR(qr: String, pin: String) async throws {
-        Keychain.set(nil, for: "credentials")
-        let refresh = try await PronoteEngine.shared.loginQR(qr: qr, pin: pin, deviceUUID: deviceUUID)
-        try finishLogin(refresh)
+        try finishLogin(try await PronoteEngine.shared.loginQR(qr: qr, pin: pin, deviceUUID: session.device()), credentials: nil)
     }
 
     func loginCredentials(url: String, username: String, password: String) async throws {
-        let refresh = try await PronoteEngine.shared.loginCredentials(url: url, username: username, password: password, deviceUUID: deviceUUID)
-        try finishLogin(refresh)
-        // Secours : si le jeton est refusé plus tard, on se reconnecte avec le mot de passe
-        Keychain.set(try? String(decoding: JSONEncoder().encode([url, username, password]), as: UTF8.self), for: "credentials")
+        let refresh = try await PronoteEngine.shared.loginCredentials(url: url, username: username, password: password, deviceUUID: session.device())
+        // Secours : si la clé est refusée plus tard, Rose se reconnecte toute seule avec le mot de passe (gardé dans le Trousseau).
+        try finishLogin(refresh, credentials: [url, username, password])
     }
 
-    private func finishLogin(_ refresh: String) throws {
+    private func finishLogin(_ refresh: String, credentials: [String]?) throws {
         guard refresh.contains("token") else { throw PronoteEngine.EngineError(raw: "Réponse de connexion inattendue") }
-        Keychain.set(refresh, for: "refresh")
-        isLoggedIn = true
-        sessionReady = true
+        session.start(refresh, credentials: credentials)
         Task {
             await Notifier.shared.requestAccess()
             await sync()
@@ -93,56 +113,34 @@ final class AppModel {
     }
 
     func logout() {
-        Keychain.set(nil, for: "refresh")
-        Keychain.set(nil, for: "credentials")
-        isLoggedIn = false
-        sessionReady = false
+        session.forget()
+        lastError = nil
         homework = []
         JSONStore.save(homework, to: "homework")
         SchoolStore.shared.clear()
+        WidgetBridge.changed()
         CalendarSync.shared.removeAll()
         Task { await Notifier.shared.scheduleReminders([], isEval: { _ in false }, evalReminders: false, homeworkReminders: false) }
     }
 
-    /// Reconnexion avec le jeton enregistré (Pronote en renvoie un nouveau à chaque fois).
-    private func ensureSession(force: Bool = false) async throws {
-        if sessionReady && !force { return }
-        guard let refresh = Keychain.get("refresh") else { throw PronoteEngine.EngineError(raw: "NotLoggedIn") }
-        do {
-            let newRefresh = try await PronoteEngine.shared.loginToken(refresh: refresh, deviceUUID: deviceUUID)
-            Keychain.set(newRefresh, for: "refresh")
-            sessionReady = true
-        } catch let e as PronoteEngine.EngineError where e.raw.contains("BadCredentials") {
-            // Jeton refusé : en mode identifiants, on se reconnecte avec le mot de passe
-            if let saved = Keychain.get("credentials"),
-               let parts = try? JSONDecoder().decode([String].self, from: Data(saved.utf8)), parts.count == 3,
-               let newRefresh = try? await PronoteEngine.shared.loginCredentials(url: parts[0], username: parts[1], password: parts[2], deviceUUID: deviceUUID) {
-                Keychain.set(newRefresh, for: "refresh")
-                sessionReady = true
-                return
-            }
-            // Sinon il faut rescanner le QR code
-            Keychain.set(nil, for: "refresh")
-            isLoggedIn = false
-            throw PronoteEngine.EngineError(raw: "Ta connexion Pronote a expiré, reconnecte-toi avec un nouveau QR code.")
-        }
-    }
-
-    /// Lance une demande à Pronote avec une session valide ; si elle a expiré, se reconnecte et réessaie une fois.
+    /// Lance une demande à Pronote avec une session valide ; si elle a expiré, la rouvre et réessaie une fois.
     func withSession<T>(_ work: () async throws -> T) async throws -> T {
-        try await ensureSession()
-        do { return try await work() }
-        catch {
-            sessionReady = false
-            try await ensureSession(force: true)
-            return try await work()
-        }
+        try await session.run(work)
     }
 
     // MARK: - Synchronisation
 
-    func sync(background: Bool = false) async {
+    enum SyncReason {
+        /// L'élève l'a demandé (bouton, tirer vers le bas).
+        case asked
+        /// L'app vient de s'ouvrir : inutile de redemander si c'est à jour depuis moins d'une minute.
+        case opened
+        case background
+    }
+
+    func sync(_ reason: SyncReason = .asked) async {
         guard isLoggedIn, !syncing, !AppModel.previewMode else { return }
+        if reason == .opened, lastError == nil, let lastSync, Date.now.timeIntervalSince(lastSync) < 60 { return }
         syncing = true
         defer { syncing = false }
         lastError = nil
@@ -152,16 +150,17 @@ final class AppModel {
         let to = cal.date(byAdding: .day, value: 35, to: from)!
 
         do {
-            // Une session Pronote expire vite : on se reconnecte à chaque synchro
-            try await ensureSession(force: true)
-            let payload = try await PronoteEngine.shared.fetchAll(from: from, to: to)
+            let payload = try await session.run(manual: reason == .asked) { try await PronoteEngine.shared.fetchAll(from: from, to: to) }
             apply(payload)
+            if let lessons = payload.lessons { SchoolStore.shared.merge(lessons, from: from, to: to) }
             // Nouvelles notes : une notification par synchro (la première synchro ne notifie rien).
             let fresh = await SchoolStore.shared.newGrades()
             if newGradeAlerts { Notifier.shared.notifyGrades(fresh) }
+            // iOS referme vite l'app en arrière-plan : les widgets sont mis à jour tout de suite.
+            if reason == .background { WidgetBridge.write() }
         } catch {
-            sessionReady = false
-            if !background { lastError = error.localizedDescription }
+            // Clé refusée : le bandeau « Reconnecte-toi » suffit, pas de message d'erreur en plus.
+            if reason != .background, !needsReconnect { lastError = error.localizedDescription }
         }
     }
 
@@ -207,6 +206,7 @@ final class AppModel {
     private var evalIDs: Set<String> { Set(homework.filter(isEval).map(\.id)) }
 
     private func afterChange() async {
+        WidgetBridge.changed()
         let evalIDs = self.evalIDs
         if calendarEnabled { CalendarSync.shared.sync(homework, isEval: { evalIDs.contains($0.id) }) }
         await Notifier.shared.scheduleReminders(homework, isEval: { evalIDs.contains($0.id) },
@@ -238,15 +238,7 @@ final class AppModel {
         Task {
             await afterChange()
             guard h.kind == .homework else { return }
-            do {
-                try await ensureSession()
-                try await PronoteEngine.shared.setDone(id: h.id, done: value)
-            } catch {
-                // Session expirée : on réessaie une fois
-                sessionReady = false
-                try? await ensureSession(force: true)
-                try? await PronoteEngine.shared.setDone(id: h.id, done: value)
-            }
+            try? await session.run { try await PronoteEngine.shared.setDone(id: h.id, done: value) }
         }
     }
 

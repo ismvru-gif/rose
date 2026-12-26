@@ -1,14 +1,14 @@
 import SwiftUI
 
 enum MindPalette {
-    static let colors: [Color] = [
+    static var colors: [Color] { [
         .rose,
         Color(red: 0.72, green: 0.42, blue: 1.0),   // lilas
         Color(red: 1.0, green: 0.55, blue: 0.62),   // corail
         Color(red: 0.45, green: 0.75, blue: 1.0),   // bleu ciel
         Color(red: 0.55, green: 0.9, blue: 0.75),   // menthe
         Color(red: 1.0, green: 0.82, blue: 0.45),   // miel
-    ]
+    ] }
     static func color(_ i: Int) -> Color { colors[((i % colors.count) + colors.count) % colors.count] }
 }
 
@@ -259,18 +259,18 @@ private struct NodeBubble: View {
         Group {
             if isRoot {
                 label
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Color.onRose)
                     .background(Color.rose, in: .capsule)
                     .shadow(color: .rose.opacity(0.6), radius: 18)
             } else {
                 label
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .glassEffect(.regular.tint(color.opacity(0.45)).interactive(), in: .capsule)
             }
         }
         .overlay {
             if isSelected {
-                Capsule().strokeBorder(.white, lineWidth: 2)
+                Capsule().strokeBorder(Color.primary, lineWidth: 2)
             }
         }
         .scaleEffect(isSelected ? 1.06 : 1)

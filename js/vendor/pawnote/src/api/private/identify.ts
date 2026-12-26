@@ -11,6 +11,8 @@ export const identify = async (session: SessionHandle, parameters: {
 
   username: string
   deviceUUID: string
+  /** [Rose] Jeton de l'app mobile, que Pronote 2026 attend aussi ici à la reconnexion (corrigé dans pawnote-lts 1.6.3). */
+  loginTokenSAV?: string
 }): Promise<any> => {
   const properties = apiProperties(session);
 
@@ -26,7 +28,7 @@ export const identify = async (session: SessionHandle, parameters: {
       demandeConnexionAppliMobile: parameters.requestFirstMobileAuthentication,
       demandeConnexionAppliMobileJeton: parameters.requestFromQRCode,
       uuidAppliMobile: parameters.deviceUUID,
-      loginTokenSAV: "",
+      loginTokenSAV: parameters.loginTokenSAV ?? "",
 
       // Let's keep values coherent with our `User-Agent` header value.
       informationsAppareil: {

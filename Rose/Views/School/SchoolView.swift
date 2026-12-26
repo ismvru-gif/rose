@@ -13,6 +13,7 @@ struct SchoolView: View {
                     if !model.isLoggedIn {
                         ConnectCard { showLogin = true }
                     } else {
+                        ReconnectBanner()
                         TodayCard()
                         HubLink(title: "Vie scolaire", subtitle: "Absences, retards, punitions, observations", icon: "person.text.rectangle") { SchoolLifeView() }
                         HubLink(title: "Cahier de textes", subtitle: "Ce qui a été fait en cours", icon: "text.book.closed") { LessonsView() }
@@ -84,7 +85,7 @@ private struct TodayCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(next.start <= now ? "En ce moment" : "Prochain cours · \(next.start.timeLabel)")
                             .font(.caption.weight(.bold)).foregroundStyle(Color.rose)
-                        Text(next.subject.capitalized(with: Date.frLocale)).font(.title3.weight(.bold))
+                        Text(Subjects.title(next.subject)).font(.title3.weight(.bold))
                         Text(([next.rooms.joined(separator: ", ")] + next.teachers).filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption).foregroundStyle(.secondary)
                     }
@@ -110,6 +111,9 @@ struct TimetableView: View {
     @State private var school = SchoolStore.shared
     @State private var showLogin = false
     @State private var day = Calendar.current.startOfDay(for: .now)
+    @State private var look = Appearance.shared
+    private var week: Bool { look.weekView }
+    private var monday: Date { Calendar.current.dateInterval(of: .weekOfYear, for: day)?.start ?? day }
 
     private var lessons: [Lesson] {
         school.lessons.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }.sorted { $0.start < $1.start }
@@ -124,7 +128,7 @@ struct TimetableView: View {
                 HStack {
                     Button { move(-1) } label: { Image(systemName: "chevron.left") }
                     Spacer()
-                    Text(day.dayLabel).font(.headline)
+                    Text(week ? "Semaine du " + monday.fr(.dateTime.day().month(.wide)) : day.dayLabel).font(.headline)
                     Spacer()
                     Button { move(1) } label: { Image(systemName: "chevron.right") }
                 }
@@ -132,21 +136,23 @@ struct TimetableView: View {
                 .glassCard(radius: 20, padding: 12)
 
                 ErrorLine(key: "timetable")
-                if lessons.isEmpty {
+                if week {
+                    WeekGrid(monday: monday, lessons: school.lessons) { chosen in withAnimation(.snappy) { day = chosen; look.weekView = false } }
+                } else if lessons.isEmpty {
                     if school.isLoading("timetable") { ProgressView().frame(maxWidth: .infinity).padding(.top, 30) }
                     else { Placeholder(text: "Pas cours ce jour-là 😌", icon: "sun.max") }
                 }
-                ForEach(lessons) { lesson in
+                ForEach(week ? [] : lessons) { lesson in
                     HStack(alignment: .top, spacing: 12) {
                         VStack(alignment: .trailing, spacing: 2) {
                             Text(lesson.start.timeLabel).font(.subheadline.weight(.bold).monospacedDigit())
                             Text(lesson.end.timeLabel).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                         }
                         .frame(width: 52)
-                        RoundedRectangle(cornerRadius: 3).fill(Color(hex: lesson.color)).frame(width: 5)
+                        RoundedRectangle(cornerRadius: 3).fill(Subjects.color(lesson.subject, lesson.color)).frame(width: 5)
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
-                                Text(lesson.subject.capitalized(with: Date.frLocale)).font(.headline).strikethrough(lesson.canceled)
+                                Text(Subjects.title(lesson.subject)).font(.headline).strikethrough(lesson.canceled)
                                 if lesson.test { EvalBadge() }
                             }
                             Text((lesson.rooms + lesson.teachers).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
@@ -169,6 +175,9 @@ struct TimetableView: View {
         .navigationBarTitleDisplayMode(asTab ? .large : .inline)
         .modifier(OptionalSettingsButton(enabled: asTab))
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(week ? "Voir le jour" : "Voir la semaine", systemImage: week ? "list.bullet" : "calendar") { withAnimation(.snappy) { look.weekView.toggle() } }
+            }
             if !Calendar.current.isDateInToday(day) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Aujourd'hui") { withAnimation(.snappy) { day = Calendar.current.startOfDay(for: .now) } }
@@ -184,13 +193,81 @@ struct TimetableView: View {
     }
 
     private func move(_ days: Int) {
-        withAnimation(.snappy) { day = Calendar.current.date(byAdding: .day, value: days, to: day)! }
+        withAnimation(.snappy) { day = Calendar.current.date(byAdding: .day, value: week ? days * 7 : days, to: day)! }
     }
 
     private func loadWeek() async {
         let cal = Calendar.current
         let monday = cal.dateInterval(of: .weekOfYear, for: day)?.start ?? day
         await school.loadTimetable(from: monday, to: cal.date(byAdding: .day, value: 7, to: monday)!)
+    }
+}
+
+/// La semaine en colonnes, à l'échelle des heures. Toucher un cours ouvre sa journée.
+private struct WeekGrid: View {
+    let monday: Date
+    let lessons: [Lesson]
+    let open: (Date) -> Void
+    private let hour: CGFloat = 62
+
+    var body: some View {
+        let cal = Calendar.current
+        let all = lessons.filter { $0.start >= monday && $0.start < monday.addingTimeInterval(7 * 86_400) }
+        let count = all.contains { cal.component(.weekday, from: $0.start) == 7 } ? 6 : 5
+        let days = (0..<count).map { cal.date(byAdding: .day, value: $0, to: monday)! }
+        let first = all.map { minutes($0.start) }.min().map { $0 / 60 } ?? 8, last = max(first + 4, all.map { (minutes($0.end) + 59) / 60 }.max() ?? 17)
+        VStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Color.clear.frame(width: 24, height: 1)
+                ForEach(days, id: \.self) { day in
+                    let today = cal.isDateInToday(day)
+                    VStack(spacing: 2) {
+                        Text(day.fr(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")).font(.caption2.weight(.semibold))
+                        Text(day.fr(.dateTime.day())).font(.subheadline.weight(.heavy))
+                    }
+                    .foregroundStyle(today ? Color.onRose : .primary)
+                    .frame(maxWidth: .infinity).padding(.vertical, 5)
+                    .background(today ? Color.rose : .clear, in: .rect(cornerRadius: 10))
+                    .contentShape(.rect).onTapGesture { open(day) }
+                }
+            }
+            HStack(alignment: .top, spacing: 4) {
+                ZStack(alignment: .topTrailing) {
+                    ForEach(first..<last, id: \.self) { h in Text("\(h)h").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).offset(y: CGFloat(h - first) * hour - 6) }
+                }
+                .frame(width: 24, height: CGFloat(last - first) * hour, alignment: .topTrailing)
+                ForEach(days, id: \.self) { day in
+                    ZStack(alignment: .top) {
+                        ForEach(first..<last, id: \.self) { h in Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1).offset(y: CGFloat(h - first) * hour) }
+                        ForEach(all.filter { cal.isDate($0.start, inSameDayAs: day) }) { lesson in
+                            let color = Subjects.color(lesson.subject, lesson.color)
+                            VStack(spacing: 1) {
+                                if let emoji = Subjects.emoji(lesson.subject) { Text(emoji).font(.caption) }
+                                Text(Subjects.name(lesson.subject)).font(.system(size: 9.5, weight: .bold))
+                                    // Un seul mot : une seule ligne, sinon « Mathématiques » serait coupé.
+                                    .lineLimit(Subjects.name(lesson.subject).contains { $0 == " " || $0 == "-" } ? 2 : 1).minimumScaleFactor(0.6).multilineTextAlignment(.center).strikethrough(lesson.canceled)
+                                if let room = lesson.rooms.first { Text(room).font(.system(size: 8.5)).foregroundStyle(.secondary).lineLimit(1) }
+                            }
+                            .padding(2)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: max(26, CGFloat(minutes(lesson.end) - minutes(lesson.start)) / 60 * hour - 3))
+                            .background(color.opacity(lesson.canceled ? 0.10 : 0.28), in: .rect(cornerRadius: 9))
+                            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(lesson.test ? Color.rose : color.opacity(0.5), lineWidth: lesson.test ? 2 : 0.7) }
+                            .opacity(lesson.canceled ? 0.55 : 1)
+                            .offset(y: CGFloat(minutes(lesson.start) - first * 60) / 60 * hour)
+                            .onTapGesture { open(day) }
+                        }
+                    }
+                    .frame(maxWidth: .infinity).frame(height: CGFloat(last - first) * hour, alignment: .top)
+                }
+            }
+        }
+        .glassCard(radius: 24, padding: 10)
+    }
+
+    private func minutes(_ date: Date) -> Int {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 }
 
@@ -245,7 +322,7 @@ struct SchoolLifeView: View {
                     ForEach(life.observations) { o in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(o.name).font(.headline)
-                            Text([o.date?.fr(.dateTime.day().month(.wide)), o.subject?.capitalized(with: Date.frLocale)].compactMap { $0 }.joined(separator: " · "))
+                            Text([o.date?.fr(.dateTime.day().month(.wide)), o.subject.map(Subjects.title)].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption).foregroundStyle(.secondary)
                             if !o.reason.isEmpty { Text(o.reason).font(.callout) }
                         }
@@ -347,16 +424,16 @@ struct LessonsView: View {
                 ForEach(filled) { lesson in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            RoundedRectangle(cornerRadius: 3).fill(Color(hex: lesson.color)).frame(width: 5, height: 30)
+                            RoundedRectangle(cornerRadius: 3).fill(Subjects.color(lesson.subject, lesson.color)).frame(width: 5, height: 30)
                             VStack(alignment: .leading) {
-                                Text(lesson.subject.capitalized(with: Date.frLocale)).font(.headline)
+                                Text(Subjects.title(lesson.subject)).font(.headline)
                                 Text(lesson.start.dayLabel + " · " + lesson.start.timeLabel).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         ForEach(lesson.contents, id: \.self) { c in
                             VStack(alignment: .leading, spacing: 4) {
                                 if !c.title.isEmpty { Text(c.title).font(.callout.weight(.semibold)) }
-                                if !c.description.isEmpty { Text(c.description).font(.callout).foregroundStyle(.white.opacity(0.85)) }
+                                if !c.description.isEmpty { Text(c.description).font(.callout).foregroundStyle(.primary.opacity(0.85)) }
                                 ForEach(c.files.compactMap { $0 }, id: \.self) { FileButton(file: $0) }
                             }
                         }
@@ -403,7 +480,7 @@ struct DiscussionsView: View {
                             Spacer()
                             if d.unread > 0 {
                                 Text("\(d.unread)").font(.caption.weight(.heavy)).padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(Color.rose, in: .capsule).foregroundStyle(.black)
+                                    .background(Color.rose, in: .capsule).foregroundStyle(Color.onRose)
                             }
                         }
                         .glassCard(radius: 20, padding: 12)
@@ -437,7 +514,7 @@ struct DiscussionView: View {
                             .font(.caption).foregroundStyle(.secondary)
                         Text(m.content).font(.callout)
                             .padding(12)
-                            .background(m.mine ? Color.rose.opacity(0.35) : Color.white.opacity(0.08), in: .rect(cornerRadius: 18))
+                            .background(m.mine ? Color.rose.opacity(0.35) : Color.primary.opacity(0.08), in: .rect(cornerRadius: 18))
                         ForEach(m.files.compactMap { $0 }, id: \.self) { FileButton(file: $0) }
                     }
                     .frame(maxWidth: .infinity, alignment: m.mine ? .trailing : .leading)

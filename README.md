@@ -1,14 +1,20 @@
 # 🌸 Rose
 
-Petite app iPhone perso, en noir et rose, style iOS 26 (Liquid Glass) :
+App iPhone pour les élèves, en noir et rose (ou aux couleurs que tu veux), style iOS 26 (Liquid Glass) :
 
 - **Devoirs Pronote** : récupérés automatiquement, avec un badge **ÉVAL** pour les contrôles.
   Les évals sont repérées grâce aux contrôles prévus à l'emploi du temps et aux mots-clés
-  (contrôle, DS, interro, éval, test, QCM, réviser…). Tu peux corriger à la main.
+  (contrôle, DS, interro, éval, test, QCM, rattrapage, réviser…). Tu peux corriger à la main.
 - **Calendrier** : tout est ajouté dans un calendrier « Rose · Devoirs » (🎯 évals, 📚 devoirs).
 - **Notifications** : éval demain (18 h) et éval aujourd'hui (7 h), devoirs du lendemain (19 h),
   nouveaux devoirs détectés en arrière-plan.
+- **Réviser** : ajoute ton cours (PDF, photos, YouTube, audio, texte), Rose en tire une fiche, un quiz, des cartes
+  mémoire, une carte mentale et un résumé audio, puis te repose les questions au bon moment.
 - **Carnet** : notes libres + **cartes mentales** (bulles à glisser, couleurs, zoom).
+- **Widgets** (petit, moyen, grand, écran verrouillé) : emploi du temps, questions à réviser, rappels d'évals, ou au
+  choix. Jamais de notes scolaires. Ils lisent un fichier préparé par l'app et ne se connectent pas à Pronote.
+- **Personnalisation** : couleur, thème clair ou sombre, fond, écriture, logo, matières (nom, couleur, emoji), onglets.
+  Idées inspirées de [Papillon](https://github.com/PapillonApp/Papillon), sans reprendre ses images ni ses polices.
 
 Pas de serveur : Pronote est lu directement depuis l'iPhone grâce à
 [Pawnote](https://github.com/LiterateInk/Pawnote.js) (open source), qui tourne dans JavaScriptCore.
@@ -50,6 +56,10 @@ npm run test:live  # teste contre le serveur de démo officiel de Pronote
 
 Pawnote est inclus depuis ses sources officielles avec un correctif pour Pronote 2026 :
 voir `js/vendor/pawnote/ROSE-PATCHES.md`.
+
+## Contrôles
+
+Voir [Tests/LISEZMOI.md](Tests/LISEZMOI.md).
 
 ## Licence et mentions
 

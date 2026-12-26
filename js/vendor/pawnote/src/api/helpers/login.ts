@@ -21,13 +21,42 @@ const BASE_PARAMS = {
 };
 
 /**
+ * [Rose] Étapes d'une connexion, pour ne jamais perdre le jeton (il ne sert qu'une fois).
+ * Même principe que Papillon (`onAuthenticationSent`, `onTokenIssued`).
+ */
+export interface LoginHooks {
+  /** Le jeton part : à partir d'ici, Pronote peut l'avoir consommé. */
+  onAuthenticationSent?: () => void
+  /** Le nouveau jeton est arrivé : à enregistrer tout de suite, avant toute autre demande. */
+  onTokenIssued?: (information: RefreshInformation) => void
+}
+
+const issued = (session: SessionHandle, authentication: any, identity: any, initialUsername?: string): RefreshInformation => ({
+  token: authentication.jetonConnexionAppliMobile,
+  username: identity.login ?? initialUsername,
+  kind: session.information.accountKind,
+  url: session.information.url,
+  navigatorIdentifier: session.instance.navigatorIdentifier
+});
+
+/** Authentifie, puis signale le nouveau jeton avant toute autre demande au serveur. */
+const authenticateWithHooks = async (session: SessionHandle, challenge: string, identity: any, username: string, hooks?: LoginHooks): Promise<any> => {
+  hooks?.onAuthenticationSent?.();
+  const authentication = await authenticate(session, challenge);
+  if (authentication.jetonConnexionAppliMobile) {
+    hooks?.onTokenIssued?.(issued(session, authentication, identity, username));
+  }
+  return authentication;
+};
+
+/**
  * Logs in using user credentials.
  *
  * @param session - The current session handle.
  * @param auth - The authentication details including URL, username, password, account kind, device UUID, and optional navigator identifier.
  * @returns A promise resolving to the refreshed session information.
  */
-export const loginCredentials = async (session: SessionHandle, auth: PasswordAuthenticationParams): Promise<RefreshInformation> => {
+export const loginCredentials = async (session: SessionHandle, auth: PasswordAuthenticationParams, hooks?: LoginHooks): Promise<RefreshInformation> => {
   const base = cleanURL(auth.url);
 
   const { information, version } = await sessionInformation({
@@ -59,7 +88,7 @@ export const loginCredentials = async (session: SessionHandle, auth: PasswordAut
   const key = createMiddlewareKey(identity, auth.username, auth.password);
 
   const challenge = solveChallenge(session, identity, key);
-  const authentication = await authenticate(session, challenge);
+  const authentication = await authenticateWithHooks(session, challenge, identity, auth.username, hooks);
   switchToAuthKey(session, authentication, key);
 
   if (hasSecurityModal(authentication)) {
@@ -67,7 +96,7 @@ export const loginCredentials = async (session: SessionHandle, auth: PasswordAut
       token: authentication.jetonConnexionAppliMobile,
       username: identity.login ?? auth.username,
       deviceUUID: auth.deviceUUID
-    });
+    }, hooks);
   }
   else return finishLoginManually(session, authentication, identity, auth.username);
 };
@@ -79,7 +108,7 @@ export const loginCredentials = async (session: SessionHandle, auth: PasswordAut
  * @param auth - The authentication details including URL, username, token, account kind, device UUID, and optional navigator identifier.
  * @returns A promise resolving to the refreshed session information.
  */
-export const loginToken = async (session: SessionHandle, auth: TokenAuthenticationParams): Promise<RefreshInformation> => {
+export const loginToken = async (session: SessionHandle, auth: TokenAuthenticationParams & { plainToken?: boolean }, hooks?: LoginHooks): Promise<RefreshInformation> => {
   const base = cleanURL(auth.url);
 
   const { information, version } = await sessionInformation({
@@ -96,6 +125,9 @@ export const loginToken = async (session: SessionHandle, auth: TokenAuthenticati
   const identity = await identify(session, {
     username: auth.username,
     deviceUUID: auth.deviceUUID,
+    // [Rose] Sans ce champ, Pronote 2026 refuse la reconnexion et l'élève était déconnecté.
+    // « plainToken » : second essai, comme la page officielle (champ vide, jeton sans changement de casse).
+    loginTokenSAV: auth.plainToken ? "" : auth.token,
 
     requestFirstMobileAuthentication: false,
     reuseMobileAuthentication: true,
@@ -103,11 +135,11 @@ export const loginToken = async (session: SessionHandle, auth: TokenAuthenticati
     useCAS: false
   });
 
-  transformCredentials(auth, "token", identity);
+  transformCredentials(auth, "token", auth.plainToken ? { ...identity, modeCompMdp: 0 } : identity);
   const key = createMiddlewareKey(identity, auth.username, auth.token);
 
   const challenge = solveChallenge(session, identity, key);
-  const authentication = await authenticate(session, challenge);
+  const authentication = await authenticateWithHooks(session, challenge, identity, auth.username, hooks);
   switchToAuthKey(session, authentication, key);
 
   if (hasSecurityModal(authentication)) {
@@ -129,7 +161,7 @@ export const loginQrCode = async (session: SessionHandle, info: {
   pin: string
   qr: any
   navigatorIdentifier?: string
-}): Promise<RefreshInformation> => {
+}, hooks?: LoginHooks): Promise<RefreshInformation> => {
   const qr = decodeAuthenticationQr(info.qr);
   const pin = forge.util.createBuffer(info.pin);
 
@@ -165,7 +197,7 @@ export const loginQrCode = async (session: SessionHandle, info: {
   const key = createMiddlewareKey(identity, auth.username, auth.token);
 
   const challenge = solveChallenge(session, identity, key);
-  const authentication = await authenticate(session, challenge);
+  const authentication = await authenticateWithHooks(session, challenge, identity, auth.username, hooks);
   switchToAuthKey(session, authentication, key);
 
   if (hasSecurityModal(authentication)) {
@@ -173,7 +205,7 @@ export const loginQrCode = async (session: SessionHandle, info: {
       token: authentication.jetonConnexionAppliMobile,
       username: identity.login ?? auth.username,
       deviceUUID: info.deviceUUID
-    });
+    }, hooks);
   }
   else return finishLoginManually(session, authentication, identity, auth.username);
 };
@@ -185,7 +217,7 @@ export const loginQrCode = async (session: SessionHandle, info: {
  * @param auth - The authentication details including token, username, and device UUID.
  * @returns A promise resolving to the refreshed session information.
  */
-const switchToTokenLogin = (session: SessionHandle, auth: Pick<TokenAuthenticationParams, "token" | "username" | "deviceUUID">): Promise<RefreshInformation> => {
+const switchToTokenLogin = (session: SessionHandle, auth: Pick<TokenAuthenticationParams, "token" | "username" | "deviceUUID">, hooks?: LoginHooks): Promise<RefreshInformation> => {
   // TODO: Add and call logout function for current `session`.
 
   return loginToken(session, {
@@ -195,7 +227,7 @@ const switchToTokenLogin = (session: SessionHandle, auth: Pick<TokenAuthenticati
     token: auth.token,
     deviceUUID: auth.deviceUUID,
     navigatorIdentifier: session.instance.navigatorIdentifier
-  });
+  }, hooks);
 };
 
 /**
@@ -301,11 +333,5 @@ export const finishLoginManually = async (session: SessionHandle, authentication
   session.user = await userParameters(session);
   use(session, 0); // default to first resource.
 
-  return {
-    token: authentication.jetonConnexionAppliMobile,
-    username: identity.login ?? initialUsername,
-    kind: session.information.accountKind,
-    url: session.information.url,
-    navigatorIdentifier: session.instance.navigatorIdentifier
-  };
+  return issued(session, authentication, identity, initialUsername);
 };

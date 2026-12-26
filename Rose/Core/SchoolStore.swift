@@ -37,7 +37,8 @@ final class SchoolStore {
             errors[key] = nil
             return value
         } catch {
-            errors[key] = error.localizedDescription
+            // Le bandeau « Reconnecte-toi » le dit déjà une fois : pas de message en plus dans chaque rubrique.
+            errors[key] = model.needsReconnect ? nil : error.localizedDescription
             return nil
         }
     }
@@ -94,10 +95,29 @@ final class SchoolStore {
     func loadTimetable(from: Date, to: Date) async {
         let f = ISO8601DateFormatter()
         if let value = await run("timetable", { try await engine.fetch([Lesson].self, "fetchTimetable", [f.string(from: from), f.string(from: to)]) }) {
-            // On garde les autres semaines déjà chargées.
-            lessons = (lessons.filter { $0.start < from || $0.start >= to } + value).sorted { $0.start < $1.start }
-            JSONStore.save(lessons, to: "school-timetable")
+            merge(value, from: from, to: to)
         }
+    }
+
+    /// Remplace les cours de la période et garde les autres semaines déjà chargées (deux mois au plus).
+    func merge(_ value: [Lesson], from: Date, to: Date) {
+        let oldest = Date.now.addingTimeInterval(-60 * 24 * 3600)
+        lessons = (lessons.filter { ($0.start < from || $0.start >= to) && $0.start > oldest } + value).sorted { $0.start < $1.start }
+        JSONStore.save(lessons, to: "school-timetable")
+        if from <= .now, to > knownUntil ?? .distantPast { knownUntil = to }
+        SchoolColors.learn(value.map { ($0.subject, $0.color) })
+        WidgetBridge.changed()
+    }
+
+    /// Emploi du temps connu jusqu'à cette date (les widgets ne disent « pas cours » que s'ils le savent).
+    private(set) var knownUntil: Date? = UserDefaults.standard.object(forKey: "rose.edt.connu") as? Date {
+        didSet { UserDefaults.standard.set(knownUntil, forKey: "rose.edt.connu") }
+    }
+
+    func reloadIfEmpty() {
+        if lessons.isEmpty { lessons = JSONStore.load([Lesson].self, from: "school-timetable") ?? [] }
+        if grades.isEmpty { grades = JSONStore.load([String: GradesOverview].self, from: "school-grades") ?? [:] }
+        if periods == nil { periods = JSONStore.load(SchoolPeriods.self, from: "school-periods") }
     }
 
     func loadNews() async {
@@ -153,7 +173,7 @@ final class SchoolStore {
 
     func clear() {
         periods = nil; grades = [:]; gradebooks = [:]; evaluations = [:]; schoolLife = [:]
-        lessons = []; news = []; menus = []; discussions = []; lessonContents = []; errors = [:]
+        lessons = []; news = []; menus = []; discussions = []; lessonContents = []; errors = [:]; knownUntil = nil
         for name in ["school-periods", "school-grades", "school-gradebooks", "school-evaluations", "school-life",
                      "school-timetable", "school-news", "school-menus", "school-discussions", "school-lessons"] {
             JSONStore.remove(name)

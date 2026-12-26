@@ -7,17 +7,10 @@ import Security
 final class PronoteEngine {
     static let shared = PronoteEngine()
 
-    struct EngineError: LocalizedError {
-        let raw: String
-        var errorDescription: String? {
-            if raw.contains("BadCredentials") { return "Identifiants ou code incorrects." }
-            if raw.contains("SessionExpired") || raw.contains("NotLoggedIn") { return "Session expirée, reconnecte-toi." }
-            if raw.contains("Unreachable") || raw.contains("offline") { return "Pronote est injoignable pour le moment." }
-            if raw.contains("RateLimited") || raw.contains("SuspendedIP") { return "Trop de tentatives, réessaie plus tard." }
-            if raw.contains("AccessDenied") { return "Accès refusé par Pronote." }
-            return raw
-        }
-    }
+    typealias EngineError = PronoteEngineError
+
+    /// Appelé sur le fil du moteur, dès que Pronote donne la nouvelle clé (avant toute autre demande).
+    var onTokenIssued: ((String) -> Void)?
 
     private let queue = DispatchQueue(label: "com.rose.js")
     private var context: JSContext!
@@ -62,6 +55,9 @@ final class PronoteEngine {
             }
         }
 
+        let tokenIssued: @convention(block) (String) -> Void = { [weak self] json in self?.onTokenIssued?(json) }
+
+        native.setObject(unsafeBitCast(tokenIssued, to: AnyObject.self), forKeyedSubscript: "tokenIssued" as NSString)
         native.setObject(unsafeBitCast(log, to: AnyObject.self), forKeyedSubscript: "log" as NSString)
         native.setObject(unsafeBitCast(setTimeout, to: AnyObject.self), forKeyedSubscript: "setTimeout" as NSString)
         native.setObject(unsafeBitCast(randomBytes, to: AnyObject.self), forKeyedSubscript: "randomBytes" as NSString)
@@ -153,6 +149,7 @@ struct EnginePayload: Decodable {
     }
     let assignments: [Assignment]
     let tests: [Test]
+    let lessons: [Lesson]?
     let student: String?
 
     static let decoder: JSONDecoder = {
@@ -190,6 +187,7 @@ final class HTTPBridge: NSObject, URLSessionTaskDelegate {
         c.httpCookieAcceptPolicy = .never
         c.urlCache = nil
         c.timeoutIntervalForRequest = 30
+        c.timeoutIntervalForResource = 60
         return c
     }
 
@@ -214,7 +212,11 @@ final class HTTPBridge: NSObject, URLSessionTaskDelegate {
 
         let session = req.redirect == "manual" ? manualSession : followSession
         session.dataTask(with: r) { data, response, error in
-            if let error { completion(error.localizedDescription, nil); return }
+            if let error {
+                // « Unreachable » : la connexion sait que c'est le réseau, et n'efface rien.
+                let offline = [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff].contains((error as? URLError)?.code)
+                completion("Unreachable: " + (offline ? "offline" : error.localizedDescription), nil); return
+            }
             guard let http = response as? HTTPURLResponse else { completion("Réponse invalide", nil); return }
             var headers: [String: String] = [:]
             for (k, v) in http.allHeaderFields {

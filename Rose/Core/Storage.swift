@@ -30,31 +30,40 @@ enum JSONStore {
 }
 
 /// Stockage sécurisé (jeton Pronote).
-enum Keychain {
+struct Keychain: SecretStore {
     private static let service = "com.rose.pronote"
 
-    static func set(_ value: String?, for key: String) {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: service,
-                                    kSecAttrAccount as String: key]
-        SecItemDelete(query as CFDictionary)
-        guard let value else { return }
-        var add = query
-        add[kSecValueData as String] = Data(value.utf8)
-        // Accessible en arrière-plan après le premier déverrouillage
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+    private func query(_ key: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: Self.service,
+         kSecAttrAccount as String: key]
     }
 
-    static func get(_ key: String) -> String? {
-        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: service,
-                                    kSecAttrAccount as String: key,
-                                    kSecReturnData as String: true,
-                                    kSecMatchLimit as String: kSecMatchLimitOne]
+    /// Remplace la valeur sans jamais l'effacer d'abord : une écriture ratée laisse l'ancienne en place.
+    @discardableResult
+    func write(_ value: String?, for key: String) -> Bool {
+        let query = query(key)
+        guard let value else {
+            let status = SecItemDelete(query as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
+        let content: [String: Any] = [kSecValueData as String: Data(value.utf8),
+                                      // Lisible en arrière-plan après le premier déverrouillage
+                                      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        let status = SecItemUpdate(query as CFDictionary, content as CFDictionary)
+        if status == errSecItemNotFound {
+            return SecItemAdd(query.merging(content) { $1 } as CFDictionary, nil) == errSecSuccess
+        }
+        return status == errSecSuccess
+    }
+
+    func read(_ key: String) -> SecretRead {
         var out: AnyObject?
-        guard SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess,
-              let data = out as? Data else { return nil }
-        return String(data: data, encoding: .utf8)
+        let status = SecItemCopyMatching(query(key).merging([kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]) { $1 } as CFDictionary, &out)
+        switch status {
+        case errSecSuccess: return (out as? Data).flatMap { String(data: $0, encoding: .utf8) }.map(SecretRead.value) ?? .missing
+        case errSecItemNotFound: return .missing
+        default: return .locked // iPhone redémarré et pas encore déverrouillé, ou Trousseau occupé
+        }
     }
 }

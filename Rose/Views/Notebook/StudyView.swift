@@ -4,15 +4,19 @@ import UniformTypeIdentifiers
 
 extension StudyKind {
     /// Couleur de chaque format, comme les tuiles du Studio de NotebookLM.
-    var color: Color {
+    private var rgb: RGB {
         switch self {
-        case .sheet: return Color(red: 1.0, green: 0.74, blue: 0.38)
-        case .quiz: return Color(red: 0.36, green: 0.85, blue: 0.76)
-        case .cards: return Color(red: 0.68, green: 0.58, blue: 1.0)
-        case .map: return .rose
-        case .audio: return Color(red: 0.42, green: 0.66, blue: 1.0)
+        case .sheet: RGB(1.0, 0.74, 0.38)
+        case .quiz: RGB(0.36, 0.85, 0.76)
+        case .cards: RGB(0.68, 0.58, 1.0)
+        case .map: Appearance.shared.look.accentRGB
+        case .audio: RGB(0.42, 0.66, 1.0)
         }
     }
+    /// Pour les textes et les icônes : lisible en thème clair comme en thème sombre.
+    var color: Color { .adaptive(rgb) }
+    /// Pour les grandes surfaces, avec du texte noir dessus.
+    var fill: Color { rgb.color }
 }
 
 /// « Réviser » : sources, puis le Studio (fiche, quiz, cartes, carte mentale, résumé audio), puis tes révisions.
@@ -26,6 +30,9 @@ struct StudyView: View {
     @Environment(NotebookStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let noteID: UUID
+    /// Ouvre tout de suite le bon choix (PDF, photos…) quand on vient de l'accueil « Réviser ».
+    var start: StudyStart? = nil
+    @State private var started = false
 
     @State private var working: StudyKind?
     @State private var failure: String?
@@ -56,6 +63,8 @@ struct StudyView: View {
                     if let reason = StudyCoach.unavailableReason {
                         message(reason, icon: "apple.intelligence")
                     } else if let note {
+                        TextField("Nom du cours", text: Binding(get: { note.title }, set: { v in store.update(noteID) { $0.title = v } }))
+                            .font(.title2.weight(.bold)).submitLabel(.done).padding(.top, 6)
                         sourcesSection(note)
                         if let failure {
                             Label(failure, systemImage: "exclamationmark.triangle.fill")
@@ -93,6 +102,13 @@ struct StudyView: View {
             }
         }
         .onDisappear { task?.cancel(); readTask?.cancel() }
+        .task {
+            guard !started, let start else { return }
+            started = true
+            // La fenêtre finit de s'ouvrir avant d'en montrer une autre.
+            try? await Task.sleep(for: .milliseconds(450))
+            begin(start)
+        }
         .alert("Utiliser l'IA en ligne ?", isPresented: Binding(get: { askingConsent != nil }, set: { if !$0 { askingConsent = nil } }), presenting: askingConsent) { kind in
             Button("Autoriser") { CloudStudy.answer(true); make(kind) }
             Button("Rester sur l'iPhone") { CloudStudy.answer(false); make(kind) }
@@ -111,10 +127,21 @@ struct StudyView: View {
         .sheet(isPresented: $addingText) { TextSourceSheet { add($0) } }
     }
 
+    private func begin(_ start: StudyStart) {
+        switch start {
+        case .pdf: importing = [.pdf]
+        case .photos: pickingPhotos = true
+        case .youtube: addingYouTube = true
+        case .media: importing = [.audio, .movie]
+        case .text: addingText = true
+        }
+    }
+
     // MARK: Sources
 
     private func sourcesSection(_ note: Note) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let enough = StudyCoach.lesson(note).count >= StudyCoach.minimumLength
+        return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 sectionTitle("Sources")
                 Spacer()
@@ -129,9 +156,10 @@ struct StudyView: View {
                     } label: {
                         Label("Ajouter", systemImage: "plus").font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(.white.opacity(0.1), in: .capsule)
+                            .foregroundStyle(enough ? Color.primary : Color.onRose)
+                            .background(enough ? Color.primary.opacity(0.1) : Color.rose, in: .capsule)
                     }
-                    .tint(.white)
+                    .tint(.primary)
                 }
             }
             VStack(spacing: 0) {
@@ -142,7 +170,7 @@ struct StudyView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
-                    if index > 0 { Divider().overlay(.white.opacity(0.06)).padding(.leading, 58) }
+                    if index > 0 { Divider().overlay(Color.primary.opacity(0.06)).padding(.leading, 58) }
                     HStack(spacing: 12) {
                         Image(systemName: part.icon).font(.body).foregroundStyle(Color.rose)
                             .frame(width: 34, height: 34).background(Color.rose.opacity(0.14), in: .rect(cornerRadius: 9))
@@ -169,7 +197,7 @@ struct StudyView: View {
                     .padding(14)
                 }
             }
-            .background(Color.white.opacity(0.06), in: .rect(cornerRadius: 18))
+            .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 18))
         }
     }
 
@@ -197,8 +225,8 @@ struct StudyView: View {
                     if working == kind { ProgressView().tint(kind.color) }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(working == kind ? "Préparation…" : kind.detail).font(.caption).foregroundStyle(.white.opacity(0.55))
+                    Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(working == kind ? "Préparation…" : kind.detail).font(.caption).foregroundStyle(.primary.opacity(0.55))
                 }
             }
             .padding(14).frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
@@ -220,14 +248,14 @@ struct StudyView: View {
                 sectionTitle("Tes révisions")
                 VStack(spacing: 0) {
                     ForEach(Array(ready.enumerated()), id: \.element) { index, kind in
-                        if index > 0 { Divider().overlay(.white.opacity(0.06)).padding(.leading, 62) }
+                        if index > 0 { Divider().overlay(Color.primary.opacity(0.06)).padding(.leading, 62) }
                         HStack(spacing: 12) {
                             Button { open = kind } label: {
                                 HStack(spacing: 12) {
                                     Image(systemName: kind.icon).foregroundStyle(kind.color)
                                         .frame(width: 38, height: 38).background(kind.color.opacity(0.16), in: .rect(cornerRadius: 10))
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                        Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                                         Text(note.study?.labels?[kind.rawValue] ?? kind.detail).font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
@@ -244,7 +272,7 @@ struct StudyView: View {
                         .padding(.horizontal, 12).padding(.vertical, 10)
                     }
                 }
-                .background(Color.white.opacity(0.06), in: .rect(cornerRadius: 18))
+                .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 18))
             }
         }
     }
@@ -351,6 +379,7 @@ struct StudyView: View {
     private func add(_ source: StudySource) {
         store.update(noteID) { note in
             note.sources = (note.sources ?? []) + [source]
+            if note.title.isEmpty, !["Photo", "Vidéo"].contains(source.name) { note.title = source.name }
         }
         Haptics.success()
     }
@@ -483,7 +512,7 @@ private struct CustomizeSheet: View {
             }
             .tint(.rose)
             .scrollContentBackground(.hidden)
-            .background(Color(white: 0.07).ignoresSafeArea())
+            .background(Color.panel.ignoresSafeArea())
             .navigationTitle(kind.customizeTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer", systemImage: "xmark") { dismiss() } } }
@@ -514,14 +543,14 @@ private struct TypesChooser: View {
                 if types.contains(type) { types.remove(type) } else { types.insert(type) }
             } label: {
                 HStack {
-                    Text(type.rawValue).foregroundStyle(.white)
+                    Text(type.rawValue).foregroundStyle(.primary)
                     Spacer()
                     if types.contains(type) { Image(systemName: "checkmark").foregroundStyle(Color.rose) }
                 }
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color(white: 0.07).ignoresSafeArea())
+        .background(Color.panel.ignoresSafeArea())
         .navigationTitle("Types de questions")
     }
 }
@@ -536,7 +565,7 @@ private struct SourcesChooser: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: part.icon).foregroundStyle(Color.rose).frame(width: 24)
-                    Text(part.name).foregroundStyle(.white).lineLimit(1)
+                    Text(part.name).foregroundStyle(.primary).lineLimit(1)
                     Spacer()
                     Image(systemName: excluded.contains(part.id) ? "circle" : "checkmark.circle.fill")
                         .foregroundStyle(excluded.contains(part.id) ? Color.secondary : Color.rose)
@@ -544,7 +573,7 @@ private struct SourcesChooser: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background(Color(white: 0.07).ignoresSafeArea())
+        .background(Color.panel.ignoresSafeArea())
         .navigationTitle("Sources")
     }
 }
@@ -583,14 +612,14 @@ private struct SheetView: View {
                 ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                     HStack(alignment: .top, spacing: 14) {
                         Text("\(index + 1)").font(.subheadline.weight(.bold)).foregroundStyle(.black)
-                            .frame(width: 28, height: 28).background(StudyKind.sheet.color, in: .circle)
+                            .frame(width: 28, height: 28).background(StudyKind.sheet.fill, in: .circle)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(point.title).font(.headline)
-                            Text(point.text).font(.body).foregroundStyle(.white.opacity(0.85)).lineSpacing(3)
+                            Text(point.text).font(.body).foregroundStyle(.primary.opacity(0.85)).lineSpacing(3)
                         }
                     }
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.06), in: .rect(cornerRadius: 18))
+                    .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 18))
                 }
                 caution.padding(.top, 6)
             }
@@ -651,7 +680,7 @@ private struct QuizView: View {
                                 .font(.subheadline.weight(.bold)).foregroundStyle(color)
                                 .frame(width: item.choices.count == 2 ? 0 : 28, height: 28)
                                 .background(item.choices.count == 2 ? .clear : color.opacity(0.15), in: .circle)
-                            Text(text).multilineTextAlignment(.leading).foregroundStyle(.white)
+                            Text(text).multilineTextAlignment(.leading).foregroundStyle(.primary)
                             Spacer()
                             if let picked, choice == item.answer { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
                             else if picked == choice { Image(systemName: "xmark.circle.fill").foregroundStyle(.red) }
@@ -665,9 +694,9 @@ private struct QuizView: View {
             }
             if picked != nil || revealed {
                 if !item.explanation.isEmpty {
-                    Label { Text(item.explanation).foregroundStyle(.white.opacity(0.85)) } icon: { Image(systemName: "lightbulb.fill").foregroundStyle(.yellow) }
+                    Label { Text(item.explanation).foregroundStyle(.primary.opacity(0.85)) } icon: { Image(systemName: "lightbulb.fill").foregroundStyle(.yellow) }
                         .font(.subheadline).padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.white.opacity(0.06), in: .rect(cornerRadius: 16))
+                        .background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 16))
                 }
                 if picked != nil || !item.isShortAnswer {
                     nextButton
@@ -679,7 +708,7 @@ private struct QuizView: View {
     @ViewBuilder private func shortAnswer(_ item: QuizItem) -> some View {
         TextField("Ta réponse", text: $typed, axis: .vertical)
             .lineLimit(1...4).padding(14)
-            .background(Color.white.opacity(0.08), in: .rect(cornerRadius: 16))
+            .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 16))
             .disabled(revealed)
         if !revealed {
             Button { revealed = true; Haptics.tap() } label: { Text("Voir la réponse").frame(maxWidth: .infinity) }
@@ -731,13 +760,13 @@ private struct QuizView: View {
     }
 
     private func fill(_ choice: Int, _ item: QuizItem) -> Color {
-        guard let picked else { return Color.white.opacity(0.06) }
+        guard let picked else { return Color.primary.opacity(0.06) }
         if choice == item.answer { return .green.opacity(0.18) }
-        return choice == picked ? .red.opacity(0.18) : Color.white.opacity(0.04)
+        return choice == picked ? .red.opacity(0.18) : Color.primary.opacity(0.04)
     }
 
     private func border(_ choice: Int, _ item: QuizItem) -> Color {
-        guard let picked else { return .white.opacity(0.08) }
+        guard let picked else { return Color.primary.opacity(0.08) }
         if choice == item.answer { return .green.opacity(0.6) }
         return choice == picked ? .red.opacity(0.6) : .clear
     }
@@ -803,15 +832,15 @@ private struct CardsView: View {
 
     private func face(_ text: String, label: String, answer: Bool) -> some View {
         VStack(spacing: 16) {
-            Text(label.uppercased()).font(.caption2.weight(.heavy)).tracking(1.4).foregroundStyle(answer ? .black.opacity(0.6) : color)
+            Text(label.uppercased()).font(.caption2.weight(.heavy)).tracking(1.4).foregroundStyle(answer ? Color.black.opacity(0.6) : color)
             Text(text).font(answer ? .title3.weight(.medium) : .title2.weight(.semibold))
-                .multilineTextAlignment(.center).foregroundStyle(answer ? .black : .white)
+                .multilineTextAlignment(.center).foregroundStyle(answer ? Color.black : Color.primary)
                 .minimumScaleFactor(0.6)
         }
         .padding(28).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             RoundedRectangle(cornerRadius: 30).fill(answer
-                ? AnyShapeStyle(LinearGradient(colors: [color, color.opacity(0.75)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                ? AnyShapeStyle(LinearGradient(colors: [StudyKind.cards.fill, RGB(0.55, 0.45, 0.95).color], startPoint: .topLeading, endPoint: .bottomTrailing))
                 : AnyShapeStyle(LinearGradient(colors: [color.opacity(0.28), color.opacity(0.10)], startPoint: .topLeading, endPoint: .bottomTrailing)))
         }
         .overlay(RoundedRectangle(cornerRadius: 30).strokeBorder(color.opacity(0.35), lineWidth: 1))
@@ -849,7 +878,7 @@ private struct AudioView: View {
                         ProgressView(value: Double(position), total: Double(max(lines.count, 1))).tint(color)
                         Button { voice.playing ? voice.stop() : voice.play(lines) } label: {
                             Image(systemName: voice.playing ? "stop.fill" : "play.fill").font(.title2).foregroundStyle(.black)
-                                .frame(width: 64, height: 64).background(color, in: .circle)
+                                .frame(width: 64, height: 64).background(StudyKind.audio.fill, in: .circle)
                         }
                         .buttonStyle(.plain)
                     }
@@ -862,7 +891,7 @@ private struct AudioView: View {
                             Text(names[line.speaker == 0 ? 0 : 1]).font(.caption.weight(.bold))
                                 .foregroundStyle(line.speaker == 0 ? color : Color.rose)
                             Text(line.text).font(.body)
-                                .foregroundStyle(voice.current == nil || active ? .white : .white.opacity(0.45))
+                                .foregroundStyle(voice.current == nil || active ? Color.primary : Color.primary.opacity(0.45))
                                 .padding(12)
                                 .background((line.speaker == 0 ? color : Color.rose).opacity(active ? 0.25 : 0.10), in: .rect(cornerRadius: 16))
                         }

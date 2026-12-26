@@ -21,7 +21,14 @@ final class NotebookStore {
             guard let self, !Task.isCancelled else { return }
             JSONStore.save(self.notes, to: "notes")
             JSONStore.save(self.maps, to: "maps")
+            WidgetBridge.changed()
         }
+    }
+
+    /// iOS a préparé l'app avant le déverrouillage : le carnet était illisible, on le relit avant toute modification.
+    func reloadIfEmpty() {
+        if notes.isEmpty, let saved = JSONStore.load([Note].self, from: "notes"), !saved.isEmpty { notes = saved }
+        if maps.isEmpty, let saved = JSONStore.load([MindMap].self, from: "maps"), !saved.isEmpty { maps = saved }
     }
 
     // MARK: Notes
@@ -40,6 +47,12 @@ final class NotebookStore {
         guard let i = notes.firstIndex(where: { $0.id == id }) else { return }
         change(&notes[i])
         notes[i].updated = .now
+    }
+
+    /// Un cours ajouté puis abandonné ne laisse pas de note vide derrière lui.
+    func dropEmptyNotes() {
+        let kept = notes.filter { (!$0.title.isEmpty && !$0.title.contains(" · éval du ")) || !$0.body.isEmpty || $0.study != nil || !($0.sources ?? []).isEmpty }
+        if kept.count != notes.count { notes = kept }
     }
 
     func delete(_ note: Note) { notes.removeAll { $0.id == note.id } }

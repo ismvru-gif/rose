@@ -23,11 +23,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let content = UNMutableNotificationContent()
         let evals = items.filter(isEval)
         if items.count == 1, let one = items.first {
-            content.title = isEval(one) ? "Nouvelle éval 🎯 · \(one.subject)" : "Nouveau devoir · \(one.subject)"
+            content.title = isEval(one) ? "Nouvelle éval 🎯 · \(Subjects.name(one.subject))" : "Nouveau devoir · \(Subjects.name(one.subject))"
             content.body = "\(one.due.dayLabel) — \(one.text.isEmpty ? "Voir le détail" : one.text)"
         } else {
             content.title = evals.isEmpty ? "\(items.count) nouveaux devoirs" : "\(items.count) nouveautés dont \(evals.count) éval\(evals.count > 1 ? "s" : "") 🎯"
-            content.body = Array(Set(items.map(\.subject))).sorted().joined(separator: ", ")
+            content.body = Array(Set(items.map { Subjects.name($0.subject) })).sorted().joined(separator: ", ")
         }
         content.sound = .default
         center.add(UNNotificationRequest(identifier: "rose.new.\(UUID().uuidString)", content: content, trigger: nil))
@@ -37,13 +37,13 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         guard !grades.isEmpty else { return }
         let content = UNMutableNotificationContent()
         if grades.count == 1, let one = grades.first {
-            content.title = "Nouvelle note · \(one.subject.capitalized(with: Date.frLocale))"
+            content.title = "Nouvelle note · \(Subjects.name(one.subject))"
             let value = one.value?.label ?? "?"
             let outOf = one.outOf?.label ?? "20"
             content.body = one.value?.points == nil ? value : "\(value)/\(outOf)" + (one.average.map { " — moyenne de la classe \($0.label)" } ?? "")
         } else {
             content.title = "\(grades.count) nouvelles notes 📝"
-            content.body = Array(Set(grades.map { $0.subject.capitalized(with: Date.frLocale) })).sorted().joined(separator: ", ")
+            content.body = Array(Set(grades.map { Subjects.name($0.subject) })).sorted().joined(separator: ", ")
         }
         content.sound = .default
         center.add(UNNotificationRequest(identifier: "rose.grade.\(UUID().uuidString)", content: content, trigger: nil))
@@ -75,7 +75,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             // Regroupe par jour pour éviter les doublons (devoir + contrôle de l'emploi du temps)
             let evalsByDay = Dictionary(grouping: todo.filter(isEval), by: \.dayStart)
             for (day, evals) in evalsByDay {
-                let subjects = Array(Set(evals.map(\.subject))).sorted().joined(separator: ", ")
+                let subjects = Array(Set(evals.map { Subjects.name($0.subject) })).sorted().joined(separator: ", ")
                 let key = String(Int(day.timeIntervalSince1970))
                 if let eve = cal.date(byAdding: .day, value: -1, to: day).flatMap({ cal.date(bySettingHour: 18, minute: 0, second: 0, of: $0) }) {
                     add("eval.eve.\(key)", at: eve, title: "Éval demain 🎯", body: "\(subjects) — pense à réviser 💪")
@@ -90,7 +90,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             let hwByDay = Dictionary(grouping: todo.filter { $0.kind == .homework && !isEval($0) }, by: \.dayStart)
             for (day, list) in hwByDay {
                 guard let eve = cal.date(byAdding: .day, value: -1, to: day).flatMap({ cal.date(bySettingHour: 19, minute: 0, second: 0, of: $0) }) else { continue }
-                let subjects = Array(Set(list.map(\.subject))).sorted().joined(separator: ", ")
+                let subjects = Array(Set(list.map { Subjects.name($0.subject) })).sorted().joined(separator: ", ")
                 add("hw.\(Int(day.timeIntervalSince1970))", at: eve,
                     title: list.count == 1 ? "1 devoir pour demain 📚" : "\(list.count) devoirs pour demain 📚",
                     body: subjects)

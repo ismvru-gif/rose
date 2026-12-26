@@ -11,6 +11,8 @@ enum EvalDetector {
         #"\b[ée]val(uation)?s?\b"#, #"\b[ée]valu[ée]e?s?\b"#,
         #"\btests?\b"#, #"\bqcm\b"#, #"\bexamens?\b"#, #"\bpartiels?\b"#,
         #"\b(bac|brevet)\s+blanc\b"#, #"\bepreuves?\b"#, #"\bépreuves?\b"#,
+        // Rattrapage d'une éval ; un « cours de rattrapage » est un cours, pas une éval.
+        #"(?<!cours de )\brattrapages?\b"#,
         #"\boral\b"#, #"\bexpos[ée]\b"#,
         #"\br[ée]vis(er|ions?)\b"#,
     ]

@@ -16,6 +16,7 @@ struct LoginView: View {
     @State private var qr: String?
     @State private var pin = ""
     @State private var showScanner = false
+    @State private var showTutorial = false
     @State private var photo: PhotosPickerItem?
     @State private var url = ""
     @State private var username = ""
@@ -72,6 +73,7 @@ struct LoginView: View {
                     Button("Fermer", systemImage: "xmark") { dismiss() }
                 }
             }
+            .sheet(isPresented: $showTutorial) { QRTutorialView() }
             .sheet(isPresented: $showScanner) {
                 QRScannerSheet { code in
                     showScanner = false
@@ -100,6 +102,10 @@ struct LoginView: View {
                 Step(n: 2, text: "En haut de la page, clique sur l'icône QR code (« Se connecter avec l'application mobile »).")
                 Step(n: 3, text: "Choisis un code à 4 chiffres : il te sera redemandé ici.")
                 Step(n: 4, text: "Scanne le QR code qui s'affiche (il expire au bout de quelques minutes).")
+                Button("Comment faire ? Voir le tuto", systemImage: "questionmark.circle") { showTutorial = true }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.rose)
+                    .padding(.top, 2)
             }
             .glassCard()
 
@@ -194,7 +200,7 @@ private struct Step: View {
                 .font(.footnote.weight(.heavy))
                 .frame(width: 22, height: 22)
                 .background(Color.rose, in: .circle)
-                .foregroundStyle(.black)
+                .foregroundStyle(Color.onRose)
             Text(text).font(.subheadline)
         }
     }

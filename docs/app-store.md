@@ -28,6 +28,21 @@ de caractères d'Apple : il suffit de les copier.
   à l'IA en ligne est traité sur le moment puis oublié (rien n'est enregistré), et seulement si l'élève
   l'a autorisé. Pour Apple, ce n'est pas une « collecte ».
 
+## Mise à jour 1.1 (26 décembre 2026)
+
+App Store Connect › Rose › « + » à côté de iOS App › version **1.1**. Même fiche, même lien.
+
+**Nouveautés de cette version** :
+
+> Rose à ton style, et des widgets !
+>
+> • Widgets : emploi du temps, questions à réviser et rappels d'évals, en petit, moyen ou grand. Tu réponds aux questions sans ouvrir l'app.
+> • Personnalisation : couleur, thème clair ou sombre, fond, écriture, logo, matières (nom, couleur, emoji), onglets.
+> • Nouvel onglet Réviser : donne ton cours, Rose en fait une fiche, un quiz, des cartes, une carte mentale et un résumé audio. Elle te repose ensuite les questions au bon moment.
+> • Connexion à Pronote refaite pour ne plus te déconnecter sans arrêt. Si Rose te demande de te reconnecter après la mise à jour, scanne un QR code une dernière fois.
+> • « Rattrapage » est reconnu comme une éval.
+> • Emploi du temps à la semaine.
+
 ## 4. Page de la version 1.0 (menu de gauche › iOS App › 1.0)
 
 **Texte promotionnel** (170 caractères max) :
@@ -36,11 +51,11 @@ de caractères d'Apple : il suffit de les copier.
 
 **Description** :
 
-> Rose réunit ta vie scolaire dans une app simple, en noir et rose.
+> Rose réunit ta vie scolaire dans une app simple, en noir et rose, ou à tes couleurs.
 >
 > TES DEVOIRS ET TES CONTRÔLES
 > • Tous tes devoirs, récupérés automatiquement.
-> • Les contrôles repérés tout seuls (DS, interro, éval, QCM…), avec un badge ÉVAL. Tu peux corriger à la main.
+> • Les contrôles repérés tout seuls (DS, interro, éval, QCM, rattrapage…), avec un badge ÉVAL. Tu peux corriger à la main.
 > • Des rappels : la veille au soir et le matin d'une éval, la veille pour tes devoirs.
 > • Tout peut s'ajouter dans ton app Calendrier.
 >
@@ -53,6 +68,15 @@ de caractères d'Apple : il suffit de les copier.
 > • Rose en tire une fiche de révision, un quiz (jusqu'à 60 questions), des cartes mémoire, une carte mentale ou un résumé audio.
 > • Tu choisis le nombre, la difficulté et la langue.
 > • Tout est préparé sur ton iPhone par Apple Intelligence, ou, si tu l'autorises, par une IA en ligne qui ne garde rien.
+>
+> • Chaque jour, Rose te repose les questions que tu oublies.
+>
+> TES WIDGETS
+> • Emploi du temps, questions à réviser, rappels d'évals : en petit, moyen ou grand, et sur l'écran verrouillé.
+> • Tu réponds aux questions sans ouvrir l'app. Jamais de notes affichées.
+>
+> TON STYLE
+> • Couleur, thème clair ou sombre, fond, police, logo, emoji et couleur de chaque matière, onglets.
 >
 > TA VIE PRIVÉE
 > • Pas de compte, pas de pub, pas de suivi.

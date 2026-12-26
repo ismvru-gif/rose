@@ -325,8 +325,11 @@ enum StudyCoach {
         """
     }
 
-    /// `nil` si le modèle est prêt ; sinon, la raison à montrer à l'élève.
-    static var unavailableReason: String? {
+    /// `nil` si l'élève peut réviser. L'IA en ligne suffit : les iPhone sans Apple Intelligence y ont droit aussi.
+    static var unavailableReason: String? { CloudStudy.configured ? nil : localReason }
+
+    /// `nil` si le modèle d'Apple est prêt sur cet iPhone ; sinon, la raison à montrer à l'élève.
+    static var localReason: String? {
         switch SystemLanguageModel.default.availability {
         case .available: return nil
         case .unavailable(.deviceNotEligible): return "Cet iPhone ne peut pas utiliser Apple Intelligence."
@@ -407,7 +410,10 @@ enum StudyCoach {
                 throw CancellationError()
             } catch {
                 // Hors ligne, quota du jour atteint ou IA occupée : on continue avec l'IA d'Apple, sur un morceau qui tient dans sa mémoire.
+                if localReason != nil { throw StudyError("L'IA en ligne ne répond pas pour le moment. Vérifie ta connexion ou réessaie un peu plus tard.") }
             }
+        } else if let localReason {
+            throw StudyError(localReason + " Tu peux autoriser l'IA en ligne dans Réglages › Réviser.")
         }
         let lesson = lesson.count > 5_000 ? String(lesson.prefix(5_000)) : lesson
         do {
